@@ -1,19 +1,16 @@
-import ast
-import inspect
-import textwrap
+import datetime
 import types
 import typing
-from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
 from uuid import UUID
 
 from django.db import models
 
-from dj_typed_models.fields import FieldParams
+_UNSET_TO = "__unset__"
 
 
-def get_django_field(name: str, annotation: typing.Any) -> models.Field:
+def get_django_field(annotation: typing.Any) -> models.Field:
     """Maps Python type hints to Django model fields."""
 
     # Handle Optional[T] or T | None
@@ -21,41 +18,25 @@ def get_django_field(name: str, annotation: typing.Any) -> models.Field:
     args = typing.get_args(annotation)
 
     field_kwargs: dict[str, typing.Any] = {}
-    explicit_kwargs: set[str] = set()
-
-    def extract_field_params(anno: typing.Any) -> typing.Any:
-        """Extracts FieldParams from an Annotated type and updates kwargs."""
-        if typing.get_origin(anno) is typing.Annotated:
-            anno_args = typing.get_args(anno)
-            base = anno_args[0]
-            for arg in anno_args[1:]:
-                if FieldParams is not None and isinstance(arg, FieldParams):
-                    field_kwargs.update(arg.kwargs)
-                    explicit_kwargs.update(arg.kwargs.keys())
-            return base
-        return anno
-
-    annotation = extract_field_params(annotation)
-    origin = typing.get_origin(annotation)
-    args = typing.get_args(annotation)
 
     if origin in (typing.Union, getattr(types, "UnionType", None)) or (
         hasattr(typing, "_UnionGenericAlias") and isinstance(annotation, typing._UnionGenericAlias)
     ):
         if type(None) in args or getattr(types, "NoneType", type(None)) in args:
-            if "null" not in explicit_kwargs:
-                field_kwargs["null"] = True
-            if "blank" not in explicit_kwargs:
-                field_kwargs["blank"] = False
             # Strip None from args to find the actual type
             none_types = (type(None), getattr(types, "NoneType", type(None)))
             remaining_args = [arg for arg in args if arg not in none_types]
+
             if remaining_args:
                 annotation = remaining_args[0]
-                # Re-extract in case the inner type is Annotated (e.g., Union[Annotated[str], None])
-                annotation = extract_field_params(annotation)
-            else:
-                annotation = str  # Fallback for Union[None] though unlikely
+                # Recompute origin and args for the new annotation
+                origin = typing.get_origin(annotation)
+                args = typing.get_args(annotation)
+
+            # For Union with None, ALWAYS set null=True (| None means optional)
+            field_kwargs["null"] = True
+            # For blank: default to False unless explicitly True
+            field_kwargs["blank"] = False
 
     # Support for standard django fields as type hints
     if isinstance(annotation, type) and issubclass(annotation, models.Field):
@@ -65,157 +46,180 @@ def get_django_field(name: str, annotation: typing.Any) -> models.Field:
         # It's up to the user to configure null/blank on the instance itself.
         return annotation
 
+    # Map Python types to Django fields
     if annotation is str:
-        max_length = field_kwargs.pop("max_length", 255)
-        return models.CharField(max_length=max_length, **field_kwargs)
+        return models.CharField(max_length=255, **field_kwargs)
     elif annotation is int:
         return models.IntegerField(**field_kwargs)
-    elif annotation is bool:
-        return models.BooleanField(**field_kwargs)
     elif annotation is float:
         return models.FloatField(**field_kwargs)
-    elif annotation is datetime:
+    elif annotation is bool:
+        return models.BooleanField(**field_kwargs)
+    elif annotation is datetime.datetime:
         return models.DateTimeField(**field_kwargs)
-    elif annotation is date:
+    elif annotation is datetime.date:
         return models.DateField(**field_kwargs)
-    elif annotation is time:
+    elif annotation is datetime.time:
         return models.TimeField(**field_kwargs)
     elif annotation is Decimal:
-        max_digits = field_kwargs.pop("max_digits", 10)
-        decimal_places = field_kwargs.pop("decimal_places", 2)
-        return models.DecimalField(max_digits=max_digits, decimal_places=decimal_places, **field_kwargs)
+        return models.DecimalField(max_digits=10, decimal_places=2, **field_kwargs)
     elif annotation is UUID:
         return models.UUIDField(**field_kwargs)
     elif annotation is bytes:
         return models.BinaryField(**field_kwargs)
-    elif annotation is dict or origin is dict:
-        return models.JSONField(**field_kwargs)
-    elif annotation is list or origin is list:
-        # TODO: For Postgres, use ArrayField?
+    elif annotation is dict or annotation is list:
         return models.JSONField(**field_kwargs)
     elif isinstance(annotation, type) and issubclass(annotation, Enum):
-        if "choices" not in field_kwargs:
-            field_kwargs["choices"] = [(choice.value, choice.name) for choice in annotation]
-        if "max_length" not in field_kwargs:
-            # If it's a string enum, calculate max_length
-            if all(isinstance(choice.value, str) for choice in annotation):
-                field_kwargs["max_length"] = max(len(str(choice.value)) for choice in annotation)
-            else:
-                field_kwargs["max_length"] = 255
-        return models.CharField(**field_kwargs)
+        str_values = [v for v in (choice.value for choice in annotation) if isinstance(v, str)]
+        max_len = max((len(v) for v in str_values), default=255)
+        return models.CharField(
+            max_length=max_len,
+            choices=[(choice.value, choice.name) for choice in annotation],
+            **field_kwargs,
+        )
 
-    # Default to CharField if unknown
-    # Pop known but incompatible kwargs if it's a CharField fallback
-    field_kwargs.pop("max_digits", None)
-    field_kwargs.pop("decimal_places", None)
-    return models.CharField(max_length=field_kwargs.pop("max_length", 255), **field_kwargs)
+    # Auto-infer ForeignKey when annotation is a Model subclass
+    elif isinstance(annotation, type) and issubclass(annotation, models.Model):
+        return models.ForeignKey(annotation, on_delete=models.CASCADE, **field_kwargs)
 
+    # Auto-infer ManyToManyField when annotation is list[SomeModel]
+    elif origin is list:
+        list_args = typing.get_args(annotation)
+        if list_args and isinstance(list_args[0], type) and issubclass(list_args[0], models.Model):
+            return models.ManyToManyField(list_args[0])
 
-def is_type_hint(val: typing.Any) -> bool:
-    """Checks if a value is a type hint."""
-    if isinstance(val, type):
-        return True
-    if typing.get_origin(val) is not None:
-        return True
-    if hasattr(typing, "_UnionGenericAlias") and isinstance(val, getattr(typing, "_UnionGenericAlias")):
-        return True
-    if hasattr(types, "UnionType") and isinstance(val, getattr(types, "UnionType", type(None))):
-        return True
-    return False
+    # Fallback to CharField for unknown types
+    return models.CharField(max_length=255, **field_kwargs)
 
 
-def extract_field_docstrings(cls: type) -> dict[str, str]:
-    """Extracts field docstrings from a class."""
-    try:
-        source = inspect.getsource(cls)
-        source = textwrap.dedent(source)
-        tree = ast.parse(source)
-    except (TypeError, OSError, SyntaxError):
-        return {}
+def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | None:
+    """Extract the Model class from an annotation for relationship fields.
 
-    docstrings = {}
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef) and node.name == cls.__name__:
-            for i, stmt in enumerate(node.body):
-                if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
-                    if i + 1 < len(node.body):
-                        next_stmt = node.body[i + 1]
-                        if (
-                            isinstance(next_stmt, ast.Expr)
-                            and isinstance(next_stmt.value, ast.Constant)
-                            and isinstance(next_stmt.value.value, str)
-                        ):
-                            docstrings[stmt.target.id] = textwrap.dedent(next_stmt.value.value).strip()
-            break
-    return docstrings
+    Handles: Model, Model | None, list[Model]
+    """
+    none_types = (type(None), getattr(types, "NoneType", type(None)))
+    origin = typing.get_origin(annotation)
+    args = typing.get_args(annotation)
+
+    # Unwrap Union/Optional
+    if origin in (typing.Union, getattr(types, "UnionType", None)):
+        remaining = [a for a in args if a not in none_types]
+        if remaining:
+            annotation = remaining[0]
+            origin = typing.get_origin(annotation)
+            args = typing.get_args(annotation)
+
+    # Unwrap list[Model] for ManyToMany
+    if origin is list and args:
+        annotation = args[0]
+
+    if isinstance(annotation, type) and issubclass(annotation, models.Model):
+        return annotation
+    return None
 
 
-def process_annotations(
-    attrs: dict[str, typing.Any],
-    annotations: dict[str, typing.Any],
-    field_docstrings: dict[str, str] | None = None,
-) -> None:
-    """Processes annotations and converts them to Django fields in attrs."""
-    if field_docstrings is None:
-        field_docstrings = {}
-
+def process_annotations(attrs: dict[str, typing.Any], annotations: dict[str, typing.Any]) -> None:
+    """Convert type annotations to Django model fields."""
     for name, annotation in annotations.items():
+        # Skip special attributes
+        if name.startswith("_"):
+            continue
+
+        # Check if field already exists (explicitly defined Django field)
+        if name in attrs and isinstance(attrs[name], models.Field):
+            value = attrs[name]
+            none_types = (type(None), getattr(types, "NoneType", type(None)))
+            ann_origin = typing.get_origin(annotation)
+            ann_args = typing.get_args(annotation)
+            is_nullable_annotation = ann_origin in (typing.Union, getattr(types, "UnionType", None)) and any(
+                a in none_types for a in ann_args
+            )
+
+            if isinstance(value, models.ManyToManyField | models.ForeignKey | models.OneToOneField):
+                # Patch in the target model from annotation when __unset__
+                if getattr(value.remote_field, "model", None) == _UNSET_TO:
+                    target = _extract_relation_target(annotation)
+                    if target is not None:
+                        value.remote_field.model = target
+                # Propagate null=True from | None for FK/O2O
+                if isinstance(value, models.ForeignKey | models.OneToOneField) and is_nullable_annotation:
+                    value.null = True
+            elif is_nullable_annotation:
+                # Propagate null=True from | None onto scalar fields
+                value.null = True
+            continue
+
+        value = attrs.get(name)
+
+        # Check if there's a default value in attrs (plain Python literal)
         field_kwargs: dict[str, typing.Any] = {}
-        if name in attrs:
-            # If the attribute is already defined, it might be a default value
-            # but we only use it if it's NOT already a Django field
-            if not isinstance(attrs[name], models.Field):
-                field_kwargs["default"] = attrs[name]
+        if value is not None and not isinstance(value, models.Field):
+            field_kwargs["default"] = value
 
-        # Always create the field from annotation if it's not already a Django field
-        if not isinstance(attrs.get(name), models.Field):
-            attrs[name] = get_django_field(name, annotation)
-            if "default" in field_kwargs:
-                attrs[name].default = field_kwargs["default"]
-                # For CharField, if default is provided, it might affect blank=True
-                if isinstance(attrs[name], models.CharField) and field_kwargs["default"] == "":
-                    attrs[name].blank = True
+        # Create Django field from annotation
+        django_field = get_django_field(annotation)
 
-            # Apply docstring as help_text if not already explicitly set
-            if name in field_docstrings:
-                if not getattr(attrs[name], "help_text", None):
-                    attrs[name].help_text = field_docstrings[name]
+        # Apply default value if it exists
+        if "default" in field_kwargs:
+            django_field.default = field_kwargs["default"]
 
+        # Handle docstring as help_text
+        if f"__{name}_docstring__" in attrs:
+            django_field.help_text = attrs.pop(f"__{name}_docstring__")
 
-def inject_meta_options(attrs: dict[str, typing.Any], options: dict[str, typing.Any]) -> None:
-    """Injects Meta options into the Meta class in attrs."""
-    meta_cls = attrs.get("Meta")
-    if meta_cls is None or not inspect.isclass(meta_cls):
-
-        class Meta:
-            pass
-
-        meta_cls = Meta
-        attrs["Meta"] = meta_cls
-
-    # Inject options into Meta class if not already defined there
-    for key, value in options.items():
-        if value is not None and not hasattr(meta_cls, key):
-            setattr(meta_cls, key, value)
+        attrs[name] = django_field
 
 
 def convert_unannotated_fields(attrs: dict[str, typing.Any], annotations: dict[str, typing.Any]) -> None:
-    """Converts unannotated field assignments to annotations."""
-    for key, value in list(attrs.items()):
-        if not key.startswith("__") and key not in annotations and key != "Meta":
-            if isinstance(value, models.Field):
-                annotations[key] = value
-            elif is_type_hint(value):
-                annotations[key] = value
+    """Convert unannotated field assignments to annotations."""
+    for name, value in attrs.items():
+        # Skip special attributes and methods
+        if name.startswith("_") or callable(value):
+            continue
+
+        # Skip if already annotated
+        if name in annotations:
+            continue
+
+        # If it's a Django field instance, add annotation based on field type
+        if isinstance(value, models.Field):
+            # Try to infer the Python type from the Django field type
+            if isinstance(value, models.CharField):
+                annotations[name] = str
+            elif isinstance(value, models.IntegerField):
+                annotations[name] = int
+            elif isinstance(value, models.FloatField):
+                annotations[name] = float
+            elif isinstance(value, models.BooleanField):
+                annotations[name] = bool
+            elif isinstance(value, models.DateTimeField):
+                annotations[name] = datetime.datetime
+            elif isinstance(value, models.DateField):
+                annotations[name] = datetime.date
+            elif isinstance(value, models.TimeField):
+                annotations[name] = datetime.time
+            elif isinstance(value, models.DecimalField):
+                annotations[name] = Decimal
+            elif isinstance(value, models.UUIDField):
+                annotations[name] = UUID
+            elif isinstance(value, models.BinaryField):
+                annotations[name] = bytes
+            elif isinstance(value, models.JSONField):
+                annotations[name] = dict
+            else:
+                annotations[name] = str  # Fallback
 
 
-class DjangoModelProtocol(typing.Protocol):
-    objects: models.Manager
+def inject_meta_options(attrs: dict[str, typing.Any], kwargs: dict[str, typing.Any]) -> None:
+    """Handle Meta class and app_label injection."""
+    meta = attrs.get("Meta")
 
-    def save(
-        self,
-        force_insert: bool = False,
-        force_update: bool = False,
-        using: str | None = None,
-        update_fields: typing.Iterable[str] | None = None,
-    ) -> None: ...
+    if meta is None:
+        # Create a basic Meta class if none exists
+        meta = type("Meta", (), {})
+        attrs["Meta"] = meta
+
+    # Apply all kwargs to Meta, but do not override options already set on Meta
+    for key, value in kwargs.items():
+        if not hasattr(meta, key):
+            setattr(meta, key, value)

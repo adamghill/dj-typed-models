@@ -20,7 +20,6 @@ class TypedModelBase(DjangoModelBase):
 
     def __new__(cls, name, bases, attrs, **kwargs):
         # Skip for the base Model class itself to avoid recursion/infinite loop
-        # We check both name and the presence of TypedModelBase in bases (via super().__new__)
         if name == "Model" and attrs.get("__module__") == "dj_typed_models.models":
             return super().__new__(cls, name, bases, attrs, **kwargs)
 
@@ -48,7 +47,11 @@ class TypedModelBase(DjangoModelBase):
 
 @typing.dataclass_transform(kw_only_default=True)
 class TypedModel(models.Model, metaclass=TypedModelBase):
-    """Base class for Django models with kwarg intellisense."""
+    """Base class for Django models with type annotations."""
 
     class Meta:
         abstract = True
+
+
+# Simple alias for convenience
+Model = TypedModel

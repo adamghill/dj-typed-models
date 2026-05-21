@@ -1,271 +1,904 @@
+from __future__ import annotations
+
 import datetime
 import decimal
 import uuid
-from typing import Annotated, Any
+from typing import Any, TypeVar, cast
 
 from django.db import models
 
+_T = TypeVar("_T")
 
-class FieldParams:
-    """Stores Django field parameters to be extracted by the @model decorator."""
-
-    def __init__(self, **kwargs: Any):
-        self.kwargs = kwargs
-
-
-class Char:
-    def __new__(
-        cls,
-        *,
-        max_length: int = 255,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[str]:
-        return Annotated[
-            str,
-            FieldParams(
-                max_length=max_length,
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+# ---------------------------------------------------------------------------
+# Shared common kwargs used across all scalar fields
+# ---------------------------------------------------------------------------
+_NOTSET = models.NOT_PROVIDED
 
 
-class Text:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[str]:
-        return Annotated[
-            str,
-            FieldParams(default=default, null=null, blank=blank, db_index=db_index, unique=unique),
-        ]  # type: ignore
+def _field(field_class: type[models.Field], *, null: bool, **kwargs: Any) -> models.Field:
+    """Build a Django field, stripping NOT_PROVIDED defaults."""
+    cleaned = {k: v for k, v in kwargs.items() if v is not _NOTSET}
+    if null:
+        cleaned.setdefault("null", True)
+    return field_class(**cleaned)
 
 
-class Integer:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[int]:
-        return Annotated[
-            int,
-            FieldParams(default=default, null=null, blank=blank, db_index=db_index, unique=unique),
-        ]  # type: ignore
+# ---------------------------------------------------------------------------
+# Scalar field helpers
+# ---------------------------------------------------------------------------
 
 
-class Boolean:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        db_index: bool = False,
-    ) -> type[bool]:
-        return Annotated[bool, FieldParams(default=default, null=null, db_index=db_index)]  # type: ignore
+def Char(
+    *,
+    max_length: int = 255,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> str:
+    """CharField — short strings, max_length=255 by default."""
+    return cast(
+        str,
+        _field(
+            models.CharField,
+            null=null,
+            max_length=max_length,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-# --- Handled "Dangerous" Fields ---
+def Text(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> str:
+    """TextField — large text."""
+    return cast(
+        str,
+        _field(
+            models.TextField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class DecimalField:
-    def __new__(
-        cls,
-        *,
-        max_digits: int,
-        decimal_places: int,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[decimal.Decimal]:
-        return Annotated[
-            decimal.Decimal,
-            FieldParams(
-                max_digits=max_digits,
-                decimal_places=decimal_places,
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+def Integer(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> int:
+    """IntegerField."""
+    return cast(
+        int,
+        _field(
+            models.IntegerField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class Uuid:
-    def __new__(
-        cls,
-        *,
-        primary_key: bool = False,
-        default: Any = models.NOT_PROVIDED,
-        editable: bool = True,
-        unique: bool = False,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-    ) -> type[uuid.UUID]:
-        return Annotated[
-            uuid.UUID,
-            FieldParams(
-                primary_key=primary_key,
-                default=default,
-                editable=editable,
-                unique=unique,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-            ),
-        ]  # type: ignore
+def BigInteger(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> int:
+    """BigIntegerField."""
+    return cast(
+        int,
+        _field(
+            models.BigIntegerField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class Time:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[datetime.time]:
-        return Annotated[
-            datetime.time,
-            FieldParams(
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+def SmallInteger(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> int:
+    """SmallIntegerField."""
+    return cast(
+        int,
+        _field(
+            models.SmallIntegerField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class Date:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[datetime.date]:
-        return Annotated[
-            datetime.date,
-            FieldParams(
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+def PositiveInteger(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> int:
+    """PositiveIntegerField."""
+    return cast(
+        int,
+        _field(
+            models.PositiveIntegerField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class DateTime:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[datetime.datetime]:
-        return Annotated[
-            datetime.datetime,
-            FieldParams(
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+def PositiveSmallInteger(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> int:
+    """PositiveSmallIntegerField."""
+    return cast(
+        int,
+        _field(
+            models.PositiveSmallIntegerField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class Float:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[float]:
-        return Annotated[
-            float,
-            FieldParams(
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+def PositiveBigInteger(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> int:
+    """PositiveBigIntegerField."""
+    return cast(
+        int,
+        _field(
+            models.PositiveBigIntegerField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class Binary:
-    def __new__(
-        cls,
-        *,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> type[bytes]:
-        return Annotated[
-            bytes,
-            FieldParams(
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+def Float(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> float:
+    """FloatField."""
+    return cast(
+        float,
+        _field(
+            models.FloatField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
 
 
-class Choices:
-    def __new__(
-        cls,
-        *,
-        choices: Any = models.NOT_PROVIDED,
-        max_length: int | None = None,
-        default: Any = models.NOT_PROVIDED,
-        null: bool = False,
-        blank: bool = False,
-        db_index: bool = False,
-        unique: bool = False,
-    ) -> Any:
-        return Annotated[
-            Any,
-            FieldParams(
-                choices=choices,
-                max_length=max_length,
-                default=default,
-                null=null,
-                blank=blank,
-                db_index=db_index,
-                unique=unique,
-            ),
-        ]  # type: ignore
+def Decimal(
+    *,
+    max_digits: int = 10,
+    decimal_places: int = 2,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> decimal.Decimal:
+    """DecimalField, max_digits=10 and decimal_places=2 by default."""
+    return cast(
+        decimal.Decimal,
+        _field(
+            models.DecimalField,
+            null=null,
+            max_digits=max_digits,
+            decimal_places=decimal_places,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Boolean(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> bool:
+    """BooleanField."""
+    return cast(
+        bool,
+        _field(
+            models.BooleanField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Email(
+    *,
+    max_length: int = 254,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> str:
+    """EmailField."""
+    return cast(
+        str,
+        _field(
+            models.EmailField,
+            null=null,
+            max_length=max_length,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def URL(
+    *,
+    max_length: int = 200,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> str:
+    """URLField."""
+    return cast(
+        str,
+        _field(
+            models.URLField,
+            null=null,
+            max_length=max_length,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Slug(
+    *,
+    max_length: int = 50,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> str:
+    """SlugField."""
+    return cast(
+        str,
+        _field(
+            models.SlugField,
+            null=null,
+            max_length=max_length,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def IPAddress(
+    *,
+    protocol: str = "both",
+    unpack_ipv4: bool = False,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> str:
+    """GenericIPAddressField."""
+    return cast(
+        str,
+        _field(
+            models.GenericIPAddressField,
+            null=null,
+            protocol=protocol,
+            unpack_ipv4=unpack_ipv4,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def DateTime(
+    *,
+    auto_now: bool = False,
+    auto_now_add: bool = False,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> datetime.datetime:
+    """DateTimeField."""
+    return cast(
+        datetime.datetime,
+        _field(
+            models.DateTimeField,
+            null=null,
+            auto_now=auto_now,
+            auto_now_add=auto_now_add,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Date(
+    *,
+    auto_now: bool = False,
+    auto_now_add: bool = False,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> datetime.date:
+    """DateField."""
+    return cast(
+        datetime.date,
+        _field(
+            models.DateField,
+            null=null,
+            auto_now=auto_now,
+            auto_now_add=auto_now_add,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Time(
+    *,
+    auto_now: bool = False,
+    auto_now_add: bool = False,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> datetime.time:
+    """TimeField."""
+    return cast(
+        datetime.time,
+        _field(
+            models.TimeField,
+            null=null,
+            auto_now=auto_now,
+            auto_now_add=auto_now_add,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Duration(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> datetime.timedelta:
+    """DurationField."""
+    return cast(
+        datetime.timedelta,
+        _field(
+            models.DurationField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def UUID(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> uuid.UUID:
+    """UUIDField."""
+    return cast(
+        uuid.UUID,
+        _field(
+            models.UUIDField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def JSON(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    encoder: Any = None,
+    decoder: Any = None,
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> dict:  # type: ignore[type-arg]
+    """JSONField."""
+    return cast(
+        dict,
+        _field(  # type: ignore[type-arg]
+            models.JSONField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            encoder=encoder,
+            decoder=decoder,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Binary(
+    *,
+    default: Any = _NOTSET,
+    primary_key: bool = False,
+    null: bool = False,
+    blank: bool = False,
+    db_index: bool = False,
+    unique: bool = False,
+    verbose_name: Any = _NOTSET,
+    help_text: str = "",
+    validators: list[Any] | None = None,
+    error_messages: dict[str, str] | None = None,
+    **kwargs: Any,
+) -> bytes:
+    """BinaryField."""
+    return cast(
+        bytes,
+        _field(
+            models.BinaryField,
+            null=null,
+            default=default,
+            primary_key=primary_key,
+            blank=blank,
+            db_index=db_index,
+            unique=unique,
+            verbose_name=verbose_name,
+            help_text=help_text,
+            validators=validators or [],
+            error_messages=error_messages or {},
+            **kwargs,
+        ),
+    )
+
+
+def Choices(choices: type, **kwargs: Any) -> str:  # type: ignore[return]
+    """CharField with choices — pass an Enum class as the first argument."""
+    return cast(str, models.CharField(choices=choices, **kwargs))  # type: ignore[return-value]
+
+
+# ---------------------------------------------------------------------------
+# Relationship helpers
+# ---------------------------------------------------------------------------
+# These return real Django field instances. The metaclass detects them via
+# isinstance(value, models.Field) and uses them as-is, setting the 'to'
+# argument from the annotation when not provided.
+
+
+def ForeignKey(
+    to: type[models.Model] | str | None = None,
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> Any:
+    """ForeignKey — on_delete defaults to CASCADE. Target model inferred from annotation if not given."""
+    target = to if to is not None else "__unset__"
+    kw: dict[str, Any] = {"on_delete": on_delete, **kwargs}
+    if related_name is not None:
+        kw["related_name"] = related_name
+    if related_query_name is not None:
+        kw["related_query_name"] = related_query_name
+    if to_field is not None:
+        kw["to_field"] = to_field
+    if not db_constraint:
+        kw["db_constraint"] = db_constraint
+    if limit_choices_to is not None:
+        kw["limit_choices_to"] = limit_choices_to
+    return models.ForeignKey(target, **kw)
+
+
+def OneToOne(
+    to: type[models.Model] | str | None = None,
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> Any:
+    """OneToOneField — on_delete defaults to CASCADE. Target model inferred from annotation if not given."""
+    target = to if to is not None else "__unset__"
+    kw: dict[str, Any] = {"on_delete": on_delete, **kwargs}
+    if related_name is not None:
+        kw["related_name"] = related_name
+    if related_query_name is not None:
+        kw["related_query_name"] = related_query_name
+    if to_field is not None:
+        kw["to_field"] = to_field
+    if not db_constraint:
+        kw["db_constraint"] = db_constraint
+    if limit_choices_to is not None:
+        kw["limit_choices_to"] = limit_choices_to
+    return models.OneToOneField(target, **kw)
+
+
+def ManyToMany(
+    to: type[models.Model] | str | None = None,
+    *,
+    through: type[models.Model] | str | None = None,
+    through_fields: tuple[str, str] | None = None,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    limit_choices_to: Any = None,
+    db_table: str | None = None,
+    **kwargs: Any,
+) -> Any:
+    """ManyToManyField — target model inferred from list[Model] annotation if not given."""
+    target = to if to is not None else "__unset__"
+    kw: dict[str, Any] = {**kwargs}
+    if through is not None:
+        kw["through"] = through
+    if through_fields is not None:
+        kw["through_fields"] = through_fields
+    if related_name is not None:
+        kw["related_name"] = related_name
+    if related_query_name is not None:
+        kw["related_query_name"] = related_query_name
+    if limit_choices_to is not None:
+        kw["limit_choices_to"] = limit_choices_to
+    if db_table is not None:
+        kw["db_table"] = db_table
+    return models.ManyToManyField(target, **kw)

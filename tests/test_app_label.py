@@ -1,6 +1,6 @@
 import pytest
 
-from dj_typed_models import TypedModel, typed_model
+from dj_typed_models import TypedModel
 
 
 def test_not_set_by_default():
@@ -9,16 +9,6 @@ def test_not_set_by_default():
 
         class NoAppLabelModel(TypedModel):
             name: str
-
-
-def test_from_decorator():
-    """Verify that app_label can be set via decorator."""
-
-    @typed_model(app_label="decorator_app")
-    class DecoratorAppModel:
-        name: str
-
-    assert DecoratorAppModel._meta.app_label == "decorator_app"
 
 
 def test_from_meta():

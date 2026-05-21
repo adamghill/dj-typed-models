@@ -2,7 +2,9 @@
 
 ## Overview
 
-`dj-typed-models` provides a way to define Django ORM models using Python type hints. After defining your models with type annotations, it seamlessly appears to Django like a normal model.
+`dj-typed-models` provides a simple way to define Django ORM models using Python type hints. The library automatically converts type annotations into standard Django model fields at class creation time.
+
+**This is the stripped-down foundation focused on the core feature: type annotations → Django fields.**
 
 ## Installation
 
@@ -12,75 +14,38 @@ uv add dj-typed-models
 
 ## Usage
 
-Both a subclass and a decorator-based approach are supported.
-
-### Subclass
-
-Similar to `django.db.models.Model`, you instead inherit from `dj_typed_models.models.Model`.
+Use `TypedModel` instead of Django's `models.Model`:
 
 ```python
 from dj_typed_models import TypedModel
 
-class MyModel(TypedModel):
-    is_human: bool
-    age: int = 10
+class Person(TypedModel):
+    name: str
+    age: int = 25
+    email: str | None  # Automatically sets null=True
+    
+    class Meta:
+        app_label = "myapp"
 ```
 
-Behind the scenes, this appears to Django like this equivalent Django model:
+This automatically becomes equivalent to:
 
 ```python
 from django.db import models
 
-class MyModel(models.Model):
-    is_human = models.BooleanField()
-    age = models.IntegerField(default=10)
-```
-
-### Decorator
-
-There is also a decorator-based approach. You can also pass Django `Meta` options directly to the decorator.
-
-```python
-from dj_typed_models import typed_model
-
-@typed_model(db_table="custom_table_name", app_label="my_app")
-class MyModel:
-    is_human: bool
-    age: int = 10
-```
-
-### Nullable Fields
-
-Using `Optional` or the union operator `| None` will automatically set `null=True` on the Django field.
-
-```python
-from typing import Optional
-from dj_typed_models import TypedModel
-
-class MyModel(TypedModel):
-    name: str | None  # Sets null=True, blank=False
-    bio: Optional[str]  # Sets null=True, blank=False
-```
-
-### Field Docstrings
-
-Docstrings placed immediately below a field definition are automatically used as the `help_text` for that Django field.
-
-```python
-from dj_typed_models import TypedModel
-
-class MyModel(TypedModel):
-    name: str
-    """The full name of the user."""
+class Person(models.Model):
+    name = models.CharField(max_length=255)
+    age = models.IntegerField(default=25)
+    email = models.CharField(max_length=255, null=True)
     
-    age: int = 18
-    """The user's age in years."""
+    class Meta:
+        app_label = "myapp"
 ```
 
-### Supported Field Types
+## Supported Field Types
 
-| Python Type | Django Field | Note |
-|-------------|--------------|------|
+| Python Type | Django Field | Notes |
+|-------------|--------------|-------|
 | `str` | `CharField` | `max_length=255` by default |
 | `int` | `IntegerField` | |
 | `float` | `FloatField` | |
@@ -88,34 +53,71 @@ class MyModel(TypedModel):
 | `datetime.date` | `DateField` | |
 | `datetime.time` | `TimeField` | |
 | `datetime.datetime` | `DateTimeField` | |
-| `decimal.Decimal` | `DecimalField` | `max_digits=10, decimal_places=2` by default |
+| `decimal.Decimal` | `DecimalField` | `max_digits=10, decimal_places=2` |
 | `uuid.UUID` | `UUIDField` | |
 | `bytes` | `BinaryField` | |
-| `enum.Enum` | `CharField` | Automatically extracts choices |
 | `dict` | `JSONField` | |
 | `list` | `JSONField` | |
+| `enum.Enum` | `CharField` | Auto-extracts choices |
 
-### Fields
+## Nullable Fields
 
-If you need to pass options to the field, you can use a custom field type.
+Using `Optional[T]` or `T | None` automatically sets `null=True` on the Django field:
 
 ```python
+from typing import Optional
 from dj_typed_models import TypedModel
-from dj_typed_models.fields import Char, Integer
 
-class MyModel(TypedModel):
-    name: Char(max_length=255)
-    age: Integer(default=10)
+class Person(TypedModel):
+    name: str | None  # null=True, blank=False
+    bio: Optional[str]  # null=True, blank=False
 ```
 
-## Language Servers
+## Default Values
 
-The library is designed to work with modern IDEs and language servers by using `typing.dataclass_transform` (PEP 681). It is explicitly tested against:
+Standard Python default assignments work automatically:
 
-- [pyright](https://github.com/microsoft/pyright)
-- [ty](https://github.com/astral-sh/ty) / [basedpyright](https://github.com/detachhead/basedpyright)
-- [mypy](https://github.com/python/mypy)
+```python
+class Person(TypedModel):
+    name: str
+    age: int = 25  # Sets default=25 on the IntegerField
+    active: bool = True  # Sets default=True on the BooleanField
+```
+
+## Field Docstrings
+
+Docstrings placed below field definitions are automatically used as `help_text`:
+
+```python
+class Person(TypedModel):
+    name: str
+    """The full name of the person."""
+    
+    age: int = 25
+    """Person's age in years."""
+```
+
+## Language Server Support
+
+The library uses `typing.dataclass_transform` (PEP 681) to provide excellent IDE support:
+
+- **pyright** (VS Code, Neovim)
+- **ty** / **basedpyright** 
+- **mypy**
+
+This enables proper constructor autocompletion and type checking.
+
+## Philosophy
+
+This library focuses on doing one thing well: **converting type annotations to Django fields**. 
+
+- No complex field functions
+- No relationship field abstractions  
+- No management commands
+- Just simple, reliable type annotation conversion
+
+The goal is to make Django model definition more Pythonic while maintaining full compatibility with Django's ORM.
 
 ## License
 
-This project is licensed under the terms of the MIT license.
+MIT License.
