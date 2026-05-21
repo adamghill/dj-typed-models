@@ -1,3 +1,4 @@
+from dj_typed_models.errors import TypedModelError
 from dj_typed_models.fields import (
     JSON,
     URL,
@@ -57,4 +58,5 @@ __all__ = [
     "Text",
     "Time",
     "TypedModel",
+    "TypedModelError",
 ]

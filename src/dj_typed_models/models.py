@@ -3,16 +3,12 @@ import typing
 from django.db import models
 from django.db.models.base import ModelBase as DjangoModelBase
 
+from dj_typed_models.errors import TypedModelError
 from dj_typed_models.utils import (
     convert_unannotated_fields,
     inject_meta_options,
     process_annotations,
 )
-
-try:
-    from typing_extensions import dataclass_transform
-except ImportError:
-    from typing import dataclass_transform  # type: ignore[assignment]
 
 
 class TypedModelBase(DjangoModelBase):
@@ -33,11 +29,24 @@ class TypedModelBase(DjangoModelBase):
             except Exception:  # noqa: S110
                 pass
 
+        # Phase 1.4: Check for Django fields without type annotations
+        for field_name, value in attrs.items():
+            if field_name.startswith("_"):
+                continue
+            if isinstance(value, models.Field) and field_name not in annotations:
+                raise TypedModelError(
+                    f"Field '{field_name}' is a Django field but has no type annotation. "
+                    f"Add a type annotation like: {field_name}: str = Char(max_length=50)",
+                    model_name=name,
+                    field_name=field_name,
+                    value=value,
+                )
+
         # Convert unannotated field assignments to annotations
         convert_unannotated_fields(attrs, annotations)
 
         # Create Django fields from annotations
-        process_annotations(attrs, annotations)
+        process_annotations(attrs, annotations, model_name=name)
 
         # Handle Meta class and app_label
         inject_meta_options(attrs, kwargs)

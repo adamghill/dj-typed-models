@@ -3,11 +3,13 @@ from __future__ import annotations
 import datetime
 import decimal
 import uuid
-from typing import Any, TypeVar, cast
+from collections.abc import Callable
+from typing import Any, Literal, TypeVar, cast, overload
 
 from django.db import models
 
 _T = TypeVar("_T")
+_M = TypeVar("_M", bound=models.Model)
 
 # ---------------------------------------------------------------------------
 # Shared common kwargs used across all scalar fields
@@ -15,9 +17,21 @@ _T = TypeVar("_T")
 _NOTSET = models.NOT_PROVIDED
 
 
+class NotProvided:
+    """Sentinel class for optional parameters that provides better type safety than Any."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "NotProvided"
+
+
+_NOT_PROVIDED = NotProvided()
+
+
 def _field(field_class: type[models.Field], *, null: bool, **kwargs: Any) -> models.Field:
     """Build a Django field, stripping NOT_PROVIDED defaults."""
-    cleaned = {k: v for k, v in kwargs.items() if v is not _NOTSET}
+    cleaned = {k: v for k, v in kwargs.items() if v is not _NOTSET and v is not _NOT_PROVIDED}
     if null:
         cleaned.setdefault("null", True)
     return field_class(**cleaned)
@@ -31,7 +45,7 @@ def _field(field_class: type[models.Field], *, null: bool, **kwargs: Any) -> mod
 def Char(
     *,
     max_length: int = 255,
-    default: Any = _NOTSET,
+    default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -66,7 +80,7 @@ def Char(
 
 def Text(
     *,
-    default: Any = _NOTSET,
+    default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -100,7 +114,7 @@ def Text(
 
 def Integer(
     *,
-    default: Any = _NOTSET,
+    default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -134,7 +148,7 @@ def Integer(
 
 def BigInteger(
     *,
-    default: Any = _NOTSET,
+    default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -168,7 +182,7 @@ def BigInteger(
 
 def SmallInteger(
     *,
-    default: Any = _NOTSET,
+    default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -202,7 +216,7 @@ def SmallInteger(
 
 def PositiveInteger(
     *,
-    default: Any = _NOTSET,
+    default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -236,7 +250,7 @@ def PositiveInteger(
 
 def PositiveSmallInteger(
     *,
-    default: Any = _NOTSET,
+    default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -270,7 +284,7 @@ def PositiveSmallInteger(
 
 def PositiveBigInteger(
     *,
-    default: Any = _NOTSET,
+    default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -304,7 +318,7 @@ def PositiveBigInteger(
 
 def Float(
     *,
-    default: Any = _NOTSET,
+    default: float | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -340,7 +354,7 @@ def Decimal(
     *,
     max_digits: int = 10,
     decimal_places: int = 2,
-    default: Any = _NOTSET,
+    default: decimal.Decimal | int | float | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -376,7 +390,7 @@ def Decimal(
 
 def Boolean(
     *,
-    default: Any = _NOTSET,
+    default: bool | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -411,7 +425,7 @@ def Boolean(
 def Email(
     *,
     max_length: int = 254,
-    default: Any = _NOTSET,
+    default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -447,7 +461,7 @@ def Email(
 def URL(
     *,
     max_length: int = 200,
-    default: Any = _NOTSET,
+    default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -483,7 +497,7 @@ def URL(
 def Slug(
     *,
     max_length: int = 50,
-    default: Any = _NOTSET,
+    default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -518,9 +532,9 @@ def Slug(
 
 def IPAddress(
     *,
-    protocol: str = "both",
+    protocol: Literal["both", "IPv4", "IPv6"] = "both",
     unpack_ipv4: bool = False,
-    default: Any = _NOTSET,
+    default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -558,7 +572,7 @@ def DateTime(
     *,
     auto_now: bool = False,
     auto_now_add: bool = False,
-    default: Any = _NOTSET,
+    default: datetime.datetime | Callable[[], datetime.datetime] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -596,7 +610,7 @@ def Date(
     *,
     auto_now: bool = False,
     auto_now_add: bool = False,
-    default: Any = _NOTSET,
+    default: datetime.date | Callable[[], datetime.date] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -634,7 +648,7 @@ def Time(
     *,
     auto_now: bool = False,
     auto_now_add: bool = False,
-    default: Any = _NOTSET,
+    default: datetime.time | Callable[[], datetime.time] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -670,7 +684,7 @@ def Time(
 
 def Duration(
     *,
-    default: Any = _NOTSET,
+    default: datetime.timedelta | Callable[[], datetime.timedelta] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -704,7 +718,7 @@ def Duration(
 
 def UUID(
     *,
-    default: Any = _NOTSET,
+    default: uuid.UUID | Callable[[], uuid.UUID] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -738,7 +752,7 @@ def UUID(
 
 def JSON(
     *,
-    default: Any = _NOTSET,
+    default: dict | list | Callable[[], dict | list] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -776,7 +790,7 @@ def JSON(
 
 def Binary(
     *,
-    default: Any = _NOTSET,
+    default: bytes | Callable[[], bytes] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool = False,
     blank: bool = False,
@@ -821,6 +835,47 @@ def Choices(choices: type, **kwargs: Any) -> str:  # type: ignore[return]
 # argument from the annotation when not provided.
 
 
+@overload
+def ForeignKey(
+    to: type[_M],
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> _M: ...
+
+
+@overload
+def ForeignKey(
+    to: str,
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> Any: ...
+
+
+@overload
+def ForeignKey(
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> Any: ...
+
+
 def ForeignKey(
     to: type[models.Model] | str | None = None,
     *,
@@ -848,6 +903,47 @@ def ForeignKey(
     return models.ForeignKey(target, **kw)
 
 
+@overload
+def OneToOne(
+    to: type[_M],
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> _M: ...
+
+
+@overload
+def OneToOne(
+    to: str,
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> Any: ...
+
+
+@overload
+def OneToOne(
+    *,
+    on_delete: Any = models.CASCADE,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    to_field: str | None = None,
+    db_constraint: bool = True,
+    limit_choices_to: Any = None,
+    **kwargs: Any,
+) -> Any: ...
+
+
 def OneToOne(
     to: type[models.Model] | str | None = None,
     *,
@@ -873,6 +969,47 @@ def OneToOne(
     if limit_choices_to is not None:
         kw["limit_choices_to"] = limit_choices_to
     return models.OneToOneField(target, **kw)
+
+
+@overload
+def ManyToMany(
+    to: type[_M],
+    *,
+    through: type[models.Model] | str | None = None,
+    through_fields: tuple[str, str] | None = None,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    limit_choices_to: Any = None,
+    db_table: str | None = None,
+    **kwargs: Any,
+) -> list[_M]: ...
+
+
+@overload
+def ManyToMany(
+    to: str,
+    *,
+    through: type[models.Model] | str | None = None,
+    through_fields: tuple[str, str] | None = None,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    limit_choices_to: Any = None,
+    db_table: str | None = None,
+    **kwargs: Any,
+) -> Any: ...
+
+
+@overload
+def ManyToMany(
+    *,
+    through: type[models.Model] | str | None = None,
+    through_fields: tuple[str, str] | None = None,
+    related_name: str | None = None,
+    related_query_name: str | None = None,
+    limit_choices_to: Any = None,
+    db_table: str | None = None,
+    **kwargs: Any,
+) -> Any: ...
 
 
 def ManyToMany(
