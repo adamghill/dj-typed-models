@@ -1,5 +1,6 @@
 import datetime
 import inspect
+import logging
 import types
 import typing
 from decimal import Decimal
@@ -138,6 +139,9 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
         return models.BinaryField(**field_kwargs)
     elif annotation is dict or annotation is list:
         return models.JSONField(**field_kwargs)
+    # Support typing.Dict and typing.List
+    elif hasattr(annotation, "__origin__") and annotation.__origin__ in (dict, list):
+        return models.JSONField(**field_kwargs)
     elif isinstance(annotation, type) and issubclass(annotation, Enum):
         str_values = [v for v in (choice.value for choice in annotation) if isinstance(v, str)]
         max_len = max((len(v) for v in str_values), default=255)
@@ -234,6 +238,10 @@ def _validate_field_annotation_match(
                     value=field,
                 )
         return
+
+    # Skip validation if annotation is a Django field class
+    if isinstance(annotation, type) and issubclass(annotation, models.Field):
+        return  # Django field class annotations are valid
 
     # Get expected types for this field class
     expected_types = _FIELD_TO_PYTYPES.get(type(field))
@@ -372,10 +380,11 @@ def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | Non
                     caller_frame = caller_frame.f_back
             finally:
                 del frame
-        except Exception:
+        except Exception as e:
             # Forward reference resolution failed - this is expected for unresolved strings
-            # Return None and let the caller handle the error appropriately
-            pass
+            # Log at debug level for troubleshooting
+            logger = logging.getLogger(__name__)
+            logger.debug(f"Forward reference resolution failed: {e}")
 
     return None
 
@@ -405,6 +414,18 @@ def process_annotations(
 
             # Validate annotation matches field type (Phase 1.1)
             _validate_field_annotation_match(value, annotation, model_name, name)
+
+            # Phase 6.2: Empty string defaults imply blank=True for existing fields
+            # Only set blank=True if blank wasn't explicitly set to False
+            if (
+                hasattr(value, "default")
+                and value.default == ""
+                and isinstance(
+                    value, models.CharField | models.TextField | models.EmailField | models.URLField | models.SlugField
+                )
+                and getattr(value, "blank", True) is not False
+            ):
+                value.blank = True
 
             if isinstance(value, models.ManyToManyField | models.ForeignKey | models.OneToOneField):
                 # Patch in the target model from annotation when __unset__
@@ -450,6 +471,14 @@ def process_annotations(
         # Apply default value if it exists
         if "default" in field_kwargs:
             django_field.default = field_kwargs["default"]
+
+        # Phase 6.2: Empty string defaults imply blank=True for string fields
+        default_value = field_kwargs.get("default", getattr(django_field, "default", None))
+        if default_value == "" and isinstance(
+            django_field, models.CharField | models.TextField | models.EmailField | models.URLField | models.SlugField
+        ):
+            # Empty string default should always set blank=True
+            django_field.blank = True
 
         # Handle docstring as help_text
         if f"__{name}_docstring__" in attrs:

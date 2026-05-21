@@ -28,6 +28,30 @@ class Person(TypedModel):
         app_label = "myapp"
 ```
 
+### Class Kwargs for Meta Options (Preferred)
+
+You can also specify Meta options directly as class kwargs for cleaner syntax:
+
+```python
+from dj_typed_models import TypedModel
+
+class Person(TypedModel, db_table="people", ordering=["name"]):
+    name: str
+    age: int = 25
+    email: str | None
+    
+    class Meta:
+        app_label = "myapp"
+```
+
+**Benefits of class kwargs:**
+- IDE autocomplete for all Meta options
+- Less boilerplate code
+- Type validation for Meta option values
+- Can be combined with inner `Meta` class (inner `Meta` wins for conflicts)
+
+Both approaches work and can be mixed as needed.
+
 This automatically becomes equivalent to:
 
 ```python
