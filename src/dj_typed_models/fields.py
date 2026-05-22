@@ -29,12 +29,21 @@ class NotProvided:
 _NOT_PROVIDED = NotProvided()
 
 
-def _field(field_class: type[models.Field], *, null: bool, **kwargs: Any) -> models.Field:
+def _field(field_class: type[models.Field], *, null: bool | NotProvided = _NOT_PROVIDED, **kwargs: Any) -> models.Field:
     """Build a Django field, stripping NOT_PROVIDED defaults."""
+    blank_explicitly_set = kwargs.get("blank") is not _NOT_PROVIDED and "blank" in kwargs
+    null_explicitly_set = null is not _NOT_PROVIDED
     cleaned = {k: v for k, v in kwargs.items() if v is not _NOTSET and v is not _NOT_PROVIDED}
-    if null:
+    if null is True:
         cleaned.setdefault("null", True)
-    return field_class(**cleaned)
+    elif null is False:
+        cleaned["null"] = False
+    field = field_class(**cleaned)
+    if blank_explicitly_set:
+        field._blank_explicitly_set = True  # type: ignore[attr-defined]
+    if null_explicitly_set:
+        field._null_explicitly_set = True  # type: ignore[attr-defined]
+    return field
 
 
 # ---------------------------------------------------------------------------
@@ -47,8 +56,8 @@ def Char(
     max_length: int = 255,
     default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
-    blank: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -82,8 +91,8 @@ def Text(
     *,
     default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
-    blank: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -116,7 +125,7 @@ def Integer(
     *,
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -150,7 +159,7 @@ def BigInteger(
     *,
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -184,7 +193,7 @@ def SmallInteger(
     *,
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -218,7 +227,7 @@ def PositiveInteger(
     *,
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -252,7 +261,7 @@ def PositiveSmallInteger(
     *,
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -286,7 +295,7 @@ def PositiveBigInteger(
     *,
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -320,7 +329,7 @@ def Float(
     *,
     default: float | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -356,7 +365,7 @@ def Decimal(
     decimal_places: int = 2,
     default: decimal.Decimal | int | float | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -392,7 +401,7 @@ def Boolean(
     *,
     default: bool | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -427,8 +436,8 @@ def Email(
     max_length: int = 254,
     default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
-    blank: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -463,8 +472,8 @@ def URL(
     max_length: int = 200,
     default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
-    blank: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -499,8 +508,8 @@ def Slug(
     max_length: int = 50,
     default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
-    blank: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -536,7 +545,7 @@ def IPAddress(
     unpack_ipv4: bool = False,
     default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -574,7 +583,7 @@ def DateTime(
     auto_now_add: bool = False,
     default: datetime.datetime | Callable[[], datetime.datetime] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -612,7 +621,7 @@ def Date(
     auto_now_add: bool = False,
     default: datetime.date | Callable[[], datetime.date] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -650,7 +659,7 @@ def Time(
     auto_now_add: bool = False,
     default: datetime.time | Callable[[], datetime.time] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -686,7 +695,7 @@ def Duration(
     *,
     default: datetime.timedelta | Callable[[], datetime.timedelta] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -720,7 +729,7 @@ def UUID(
     *,
     default: uuid.UUID | Callable[[], uuid.UUID] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -754,7 +763,7 @@ def JSON(
     *,
     default: dict | list | Callable[[], dict | list] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,
@@ -792,7 +801,7 @@ def Binary(
     *,
     default: bytes | Callable[[], bytes] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
-    null: bool = False,
+    null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool = False,
     db_index: bool = False,
     unique: bool = False,

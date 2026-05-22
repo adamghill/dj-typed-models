@@ -5,6 +5,7 @@ import types
 import typing
 from decimal import Decimal
 from enum import Enum
+from typing import get_args
 from uuid import UUID
 
 from django.db import models
@@ -12,9 +13,6 @@ from django.db import models
 from dj_typed_models.errors import TypedModelError
 
 _UNSET_TO = "__unset__"
-
-# Phase 1.7: Strict mode setting for unknown annotation validation
-STRICT_MODE = False
 
 # Mapping from Django field classes to expected Python annotation types
 _FIELD_TO_PYTYPES: dict[type[models.Field], tuple[type, ...]] = {
@@ -39,7 +37,10 @@ _FIELD_TO_PYTYPES: dict[type[models.Field], tuple[type, ...]] = {
     models.DurationField: (datetime.timedelta,),
     models.UUIDField: (UUID,),
     models.BinaryField: (bytes,),
-    models.JSONField: (dict, list),
+    models.JSONField: (
+        dict,
+        list,  # TODO: JSONField can be used for lists, if it explicitly uses JSON
+    ),
 }
 
 
@@ -78,33 +79,35 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
         # It's up to the user to configure null/blank on the instance itself.
         return annotation
 
-    # Phase 1.7: Validate unknown annotations when STRICT_MODE is enabled
-    if STRICT_MODE:
-        # Check if this is a known type we can handle
-        known_types = {
-            str,
-            int,
-            float,
-            bool,
-            Decimal,
-            datetime.datetime,
-            datetime.date,
-            datetime.time,
-            datetime.timedelta,
-            UUID,
-            bytes,
-        }
+    # Check if this is a known type we can handle
+    known_types = {
+        str,
+        int,
+        float,
+        bool,
+        Decimal,
+        datetime.datetime,
+        datetime.date,
+        datetime.time,
+        datetime.timedelta,
+        UUID,
+        bytes,
+        dict,
+    }
 
-        # Unwrap Optional/Union to get the actual type
-        actual_type = annotation
-        if origin in (typing.Union, getattr(types, "UnionType", None)):
-            none_types = (type(None), getattr(types, "NoneType", type(None)))
-            remaining = [arg for arg in args if arg not in none_types]
-            if remaining:
-                actual_type = remaining[0]
+    # Unwrap Optional/Union to get the actual type
+    actual_type = annotation
+    if origin in (typing.Union, getattr(types, "UnionType", None)):
+        none_types = (type(None), getattr(types, "NoneType", type(None)))
+        remaining = [arg for arg in args if arg not in none_types]
+        if remaining:
+            actual_type = remaining[0]
 
-        # Check if the type is known
-        if isinstance(actual_type, type) and actual_type not in known_types:
+    # print("actual_type", actual_type, issubclass(actual_type, models.Model))
+
+    # Check if the type is known
+    if isinstance(actual_type, type) and actual_type not in known_types:
+        if not issubclass(actual_type, models.Model):  # assume that a Model subclass is a ForeignKey
             raise TypedModelError(
                 f"Unknown annotation type '{actual_type.__name__}' in strict mode. "
                 f"Supported types: {', '.join(sorted(t.__name__ for t in known_types))}",
@@ -137,11 +140,19 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
         return models.UUIDField(**field_kwargs)
     elif annotation is bytes:
         return models.BinaryField(**field_kwargs)
-    elif annotation is dict or annotation is list:
+    elif annotation is dict:  # Support typing.Dict
         return models.JSONField(**field_kwargs)
-    # Support typing.Dict and typing.List
-    elif hasattr(annotation, "__origin__") and annotation.__origin__ in (dict, list):
+    elif origin and origin is dict:  # Support typing.Dict
         return models.JSONField(**field_kwargs)
+    elif origin and origin is list and args and not issubclass(args[0], models.Model):
+        raise TypedModelError(
+            f"Cannot determine Django field type for annotation '{annotation}'. "
+            f"List args must be a Django Model class, not {args[0]}. ",
+            model_name="<unknown>",
+            field_name="<unknown>",
+            annotation=annotation,
+            value=None,
+        )
     elif isinstance(annotation, type) and issubclass(annotation, Enum):
         str_values = [v for v in (choice.value for choice in annotation) if isinstance(v, str)]
         max_len = max((len(v) for v in str_values), default=255)
@@ -186,6 +197,7 @@ def _validate_field_annotation_match(
         # First check if we have an __unset__ target that needs resolution
         if getattr(field.remote_field, "model", None) == _UNSET_TO:
             target = _extract_relation_target(annotation)
+            print("hello", target)
             if target is None:
                 # Could not resolve target from annotation
                 field_type_name = type(field).__name__
@@ -201,6 +213,7 @@ def _validate_field_annotation_match(
 
         # Now validate the annotation structure for relationship fields
         target = _extract_relation_target(annotation)
+
         if target is None:
             # Try to get a more descriptive error
             origin = typing.get_origin(annotation)
@@ -339,7 +352,7 @@ def _validate_default_value(
         )
 
 
-def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | None:
+def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | str | None:
     """Extract the Model class from an annotation for relationship fields.
 
     Handles: Model, Model | None, list[Model]
@@ -369,22 +382,29 @@ def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | Non
         try:
             # Get the calling module's globals
             frame = inspect.currentframe()
+
             try:
                 # Go up to find the module where the model is being defined
                 caller_frame = frame.f_back
                 while caller_frame:
                     globals_dict = caller_frame.f_globals
                     model_class = globals_dict.get(annotation)
+
                     if model_class and isinstance(model_class, type) and issubclass(model_class, models.Model):
                         return model_class
+
                     caller_frame = caller_frame.f_back
             finally:
                 del frame
+
+            return None
         except Exception as e:
             # Forward reference resolution failed - this is expected for unresolved strings
             # Log at debug level for troubleshooting
             logger = logging.getLogger(__name__)
             logger.debug(f"Forward reference resolution failed: {e}")
+
+        return annotation
 
     return None
 
@@ -416,14 +436,14 @@ def process_annotations(
             _validate_field_annotation_match(value, annotation, model_name, name)
 
             # Phase 6.2: Empty string defaults imply blank=True for existing fields
-            # Only set blank=True if blank wasn't explicitly set to False
+            # Only set blank=True if blank wasn't explicitly set by the user
             if (
                 hasattr(value, "default")
                 and value.default == ""
                 and isinstance(
                     value, models.CharField | models.TextField | models.EmailField | models.URLField | models.SlugField
                 )
-                and getattr(value, "blank", True) is not False
+                and not getattr(value, "_blank_explicitly_set", False)
             ):
                 value.blank = True
 
@@ -431,8 +451,10 @@ def process_annotations(
                 # Patch in the target model from annotation when __unset__
                 if getattr(value.remote_field, "model", None) == _UNSET_TO:
                     target = _extract_relation_target(annotation)
+                    print(0, target)
                     if target is not None:
                         value.remote_field.model = target
+                        print(2, value.remote_field.model)
                     else:
                         # Couldn't resolve target - raise clear error
                         field_type_name = type(value).__name__
@@ -447,14 +469,36 @@ def process_annotations(
                         )
                 # Propagate null=True from | None for FK/O2O
                 if isinstance(value, models.ForeignKey | models.OneToOneField) and is_nullable_annotation:
+                    if getattr(value, "_null_explicitly_set", False) and not value.null:
+                        raise TypedModelError(
+                            f"Field '{model_name}.{name}' has null=False but annotation '{annotation}' "
+                            f"includes None. Either remove '| None' from the annotation or set null=True.",
+                            model_name=model_name,
+                            field_name=name,
+                            annotation=annotation,
+                            value=value,
+                        )
                     value.null = True
             elif is_nullable_annotation:
                 # Propagate null=True from | None onto scalar fields
+                if getattr(value, "_null_explicitly_set", False) and not value.null:
+                    raise TypedModelError(
+                        f"Field '{model_name}.{name}' has null=False but annotation '{annotation}' "
+                        f"includes None. Either remove '| None' from the annotation or set null=True.",
+                        model_name=model_name,
+                        field_name=name,
+                        annotation=annotation,
+                        value=value,
+                    )
                 value.null = True
 
             # Phase 1.5: Validate default value matches annotation
             if value.default is not models.NOT_PROVIDED:
                 _validate_default_value(value, annotation, model_name, name)
+
+            # Handle docstring as help_text for existing fields
+            if f"__{name}_docstring__" in attrs:
+                value.help_text = attrs.pop(f"__{name}_docstring__")
 
             continue
 
@@ -526,32 +570,30 @@ def convert_unannotated_fields(attrs: dict[str, typing.Any], annotations: dict[s
             elif isinstance(value, models.JSONField):
                 annotations[name] = dict
             else:
-                # Phase 1.7: Check strict mode for unknown field types
-                if STRICT_MODE:
-                    known_types = {
-                        str,
-                        int,
-                        float,
-                        bool,
-                        Decimal,
-                        datetime.datetime,
-                        datetime.date,
-                        datetime.time,
-                        datetime.timedelta,
-                        UUID,
-                        bytes,
-                    }
-                    field_type_name = type(value).__name__
-                    raise TypedModelError(
-                        f"Unknown field type '{field_type_name}' in strict mode. "
-                        f"Supported field types: {', '.join(sorted(t.__name__ for t in known_types))}",
-                        model_name="<unknown>",
-                        field_name=name,
-                        annotation=None,
-                        value=value,
-                    )
-                # Default to str for unknown field types
-                annotations[name] = str  # Fallback
+                known_types = {
+                    str,
+                    int,
+                    float,
+                    bool,
+                    Decimal,
+                    datetime.datetime,
+                    datetime.date,
+                    datetime.time,
+                    datetime.timedelta,
+                    UUID,
+                    bytes,
+                }
+                field_type_name = type(value).__name__
+                raise TypedModelError(
+                    f"Unknown field type '{field_type_name}' in strict mode. "
+                    f"Supported field types: {', '.join(sorted(t.__name__ for t in known_types))}",
+                    model_name="<unknown>",
+                    field_name=name,
+                    annotation=None,
+                    value=value,
+                )
+            # Default to str for unknown field types
+            annotations[name] = str  # Fallback
 
 
 def inject_meta_options(attrs: dict[str, typing.Any], kwargs: dict[str, typing.Any]) -> None:

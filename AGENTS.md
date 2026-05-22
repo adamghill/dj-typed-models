@@ -44,8 +44,43 @@ Defined in `src/dj_typed_models/decorators.py`, this decorator allows defining m
 
 The project uses `pytest` and places a heavy emphasis on integration with type checkers.
 
-- **Type Checker Tests**: `tests/type_checkers/` contains tests that run `pyright`, `mypy`, and others against sample files to verify that intellisense and type checking work as expected.
+- **Type Checker Tests**: `tests/integration/` contains tests that run `pyright`, `mypy`, and others against sample files to verify that intellisense and type checking work as expected.
 - **Cwd Awareness**: Many tests rely on running from the project root to correctly pick up configuration (like `pyproject.toml`).
+
+## Testing Guidelines
+
+### Directory Structure
+
+All test files must be organized under subdirectories named after the namespace/module they test:
+
+```
+tests/
+├── fields/           # Field-related tests
+│   ├── test_scalar.py
+│   ├── test_string.py
+│   └── test_foreign_key.py
+├── meta/             # Meta configuration tests
+│   └── test_app_label.py
+├── validation/       # Error handling tests
+│   └── test_annotation_mismatch.py
+└── integration/      # Type checker integration tests
+```
+
+### Test Organization Principles
+
+1. **One thing per test**: Each test function verifies exactly one behavior with a clear, descriptive name:
+   - ✅ Good: `test_char_field_creates_charfield_with_max_length()`
+   - ❌ Bad: `test_scalar_field_sentinels()` (tests too many things)
+
+2. **Flat functions over classes**: Use pytest functions instead of class-based organization:
+   - ✅ Good: `def test_something(): ...`
+   - ❌ Bad: `class TestSomething: def test_method(self): ...`
+
+3. **File naming**: Name files after what they test:
+   - ✅ Good: `tests/fields/test_scalar.py`
+   - ❌ Bad: `tests/test_fields.py` (too broad)
+
+4. **Integration tests stay separate**: Keep type checker tests in `tests/integration/`
 
 ## Common Tasks for Agents
 
