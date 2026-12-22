@@ -944,6 +944,38 @@ def FilePath(
     )
 
 
+def Auto(*, primary_key: bool = True, **kwargs: Any) -> int:
+    """AutoField."""
+
+    return cast(int, _field(models.AutoField, primary_key=primary_key, **kwargs))
+
+
+def BigAuto(*, primary_key: bool = True, **kwargs: Any) -> int:
+    """BigAutoField."""
+
+    return cast(int, _field(models.BigAutoField, primary_key=primary_key, **kwargs))
+
+
+def SmallAuto(*, primary_key: bool = True, **kwargs: Any) -> int:
+    """SmallAutoField."""
+
+    return cast(int, _field(models.SmallAutoField, primary_key=primary_key, **kwargs))
+
+
+def Generated(
+    *, expression: Any, output_field: models.Field[Any, Any], db_persist: bool, **kwargs: Any
+) -> Any:
+    """GeneratedField. The type isn't checked, because it depends on the expression."""
+
+    return _field(
+        models.GeneratedField,
+        expression=expression,
+        output_field=output_field,
+        db_persist=db_persist,
+        **kwargs,
+    )
+
+
 def create_enum_field(enum: type[Enum], **options: Any) -> models.Field | None:
     """Create the field that stores an enum, or `None` if its values can't be stored."""
 

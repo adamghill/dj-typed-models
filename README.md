@@ -131,7 +131,7 @@ class Product(TypedModel):
     price: decimal.Decimal = Decimal(max_digits=8, decimal_places=2)
 ```
 
-The helpers are `BigInteger`, `Binary`, `Boolean`, `Char`, `Choices`, `Date`, `DateTime`, `Decimal`, `Duration`, `Email`, `File`, `FilePath`, `Float`, `Image`, `Integer`, `IPAddress`, `JSON`, `PositiveBigInteger`, `PositiveInteger`, `PositiveSmallInteger`, `Slug`, `SmallInteger`, `Text`, `Time`, `URL` and `UUID`.
+The helpers are `Auto`, `BigAuto`, `BigInteger`, `Binary`, `Boolean`, `Char`, `Choices`, `Date`, `DateTime`, `Decimal`, `Duration`, `Email`, `File`, `FilePath`, `Float`, `Generated`, `Image`, `Integer`, `IPAddress`, `JSON`, `PositiveBigInteger`, `PositiveInteger`, `PositiveSmallInteger`, `Slug`, `SmallAuto`, `SmallInteger`, `Text`, `Time`, `URL` and `UUID`.
 
 ### Files
 
@@ -297,7 +297,8 @@ The test suite runs [ty](https://docs.astral.sh/ty/), [pyright](https://microsof
 These work when they run, but type checkers report them as errors:
 
 - `post.author_id`
-- `Post(id=1)` and `Post(author_id=1)`
+- `Post(id=1)`, unless the model declares it: `id: int = BigAuto()`
+- `Post(author_id=1)`
 - `Report(file=ContentFile(...))`. Use `report.file.save()` instead.
 
 Type checkers also expect every field without a value as a constructor argument, although Django doesn't.

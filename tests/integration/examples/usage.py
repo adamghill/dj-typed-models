@@ -9,12 +9,13 @@ import decimal
 import uuid
 from typing import TYPE_CHECKING, ClassVar, assert_type
 
-from django.db.models import QuerySet, TextChoices
+from django.db.models import IntegerField, QuerySet, TextChoices
 from django.db.models.fields.files import FieldFile, ImageFieldFile
 
 from dj_typed_models import (
     JSON,
     UUID,
+    BigAuto,
     Boolean,
     Char,
     Choices,
@@ -23,6 +24,7 @@ from dj_typed_models import (
     File,
     Float,
     ForeignKey,
+    Generated,
     Image,
     Integer,
     IPAddress,
@@ -65,9 +67,12 @@ class Status(TextChoices):
 
 
 class Document(TypedModel):
+    id: int = BigAuto()
     status: Status = Choices(Status, default=Status.DRAFT)
     file: FieldFile = File(upload_to="files")
     cover: ImageFieldFile = Image(blank=True)
+    pages: int = 0
+    sheets: int = Generated(expression="pages", output_field=IntegerField(), db_persist=True)
 
 
 author = Author(name="Ada")
@@ -99,7 +104,7 @@ post.tags.append(Tag(name="python"))  # error
 list(post.tags)  # error
 
 # Enums and files
-document = Document(status=Status.LIVE)
+document = Document(id=1, status=Status.LIVE)
 assert_type(document.status, Status)
 document.status.label.upper()
 document.file.url.upper()
