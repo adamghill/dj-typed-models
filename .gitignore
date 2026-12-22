@@ -1,9 +1,27 @@
-__pycache__
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# tooling
+.nox/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.cache/
+bench*.json
+
+# editor
+.idea/
+.vscode/
+
+# other
 .env
-.venv
-.venv/*
-.env
-.venv/*
-.DS_Store
 .DS_Store
 .coverage
+htmlcov/
+.mypy_cache/
+adamghill.justfile

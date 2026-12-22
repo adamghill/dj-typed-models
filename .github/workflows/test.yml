@@ -1,0 +1,60 @@
+name: test
+
+# The repo isn't public yet, so this runs only when started by hand (django-lib-conventions,
+# "A private repo's CI runs only when started by hand"). When it goes public, use the triggers and
+# `concurrency` from the template.
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: "3.11", django: "django>=5.2,<6.0" }
+          - { python: "3.12", django: "django>=5.2,<6.0" }
+          - { python: "3.12", django: "django>=6.0,<6.1" }
+          - { python: "3.13", django: "django>=5.2,<6.0" }
+          - { python: "3.13", django: "django>=6.0,<6.1" }
+          - { python: "3.13", django: "django>=6.1,<7.0" }
+          - { python: "3.14", django: "django>=6.0,<6.1" }
+          - { python: "3.14", django: "django>=6.1,<7.0" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install package + Django
+        run: uv pip install -e . --group dev "${{ matrix.django }}"
+      - name: Run tests
+        run: python -m pytest
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Lint Python
+        run: |
+          uvx ruff check src tests conftest.py noxfile.py
+          uvx ruff format --check src tests conftest.py noxfile.py
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Install the wheel and import the package
+        run: |
+          uv venv /tmp/wheel-check
+          uv pip install --python /tmp/wheel-check dist/*.whl
+          /tmp/wheel-check/bin/python -c "from django.conf import settings; settings.configure(); import dj_typed_models"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
