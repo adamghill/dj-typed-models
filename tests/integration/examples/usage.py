@@ -9,7 +9,7 @@ import decimal
 import uuid
 from typing import TYPE_CHECKING, ClassVar, assert_type
 
-from django.db.models import IntegerField, QuerySet, TextChoices
+from django.db.models import IntegerField, Manager, QuerySet, TextChoices
 from django.db.models.fields.files import FieldFile, ImageFieldFile
 
 from dj_typed_models import (
@@ -66,6 +66,11 @@ class Status(TextChoices):
     LIVE = "live"
 
 
+class DocumentManager(Manager["Document"]):
+    def live(self) -> "QuerySet[Document]":
+        return self.filter(status=Status.LIVE)
+
+
 class Document(TypedModel):
     id: int = BigAuto()
     status: Status = Choices(Status, default=Status.DRAFT)
@@ -73,6 +78,8 @@ class Document(TypedModel):
     cover: ImageFieldFile = Image(blank=True)
     pages: int = 0
     sheets: int = Generated(expression="pages", output_field=IntegerField(), db_persist=True)
+
+    objects = DocumentManager()
 
 
 author = Author(name="Ada")
@@ -103,13 +110,15 @@ post.tags.add("python")  # error
 post.tags.append(Tag(name="python"))  # error
 list(post.tags)  # error
 
-# Enums and files
+# Enums, files and custom managers
 document = Document(id=1, status=Status.LIVE)
 assert_type(document.status, Status)
 document.status.label.upper()
 document.file.url.upper()
 assert_type(document.cover.width, int)
+assert_type(Document.objects.live().first(), Document | None)
 Document.objects.get().status.label.upper()
+Document.objects.alive()  # error
 
 # The constructor is checked
 Post(title=123, author=author)  # error

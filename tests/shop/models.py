@@ -33,6 +33,11 @@ class Size(str, Enum):  # noqa: UP042 - `str()` of a member is "Size.SMALL", unl
     LARGE = "l"
 
 
+class ProductManager(models.Manager["Product"]):
+    def live(self) -> "models.QuerySet[Product]":
+        return self.filter(status=Status.LIVE)
+
+
 class Named(TypedModel, abstract=True, ordering=["name"]):
     name: str = Char(max_length=100)
     """Shown to customers."""
@@ -53,6 +58,8 @@ class Product(Named):
     sizes: list[int] = JSON(default=[1, 2])
     description: str | None = ""
     created: datetime.datetime = DateTime(auto_now_add=True)
+
+    objects = ProductManager()
 
 
 class Tag(Named, db_table="shop_labels"):

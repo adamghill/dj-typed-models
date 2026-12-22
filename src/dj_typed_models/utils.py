@@ -172,6 +172,13 @@ def process_annotations(
                 "FieldFile. Remove '| None', and use blank=True for an optional file."
             )
 
+        if isinstance(value, models.Manager):
+            fail(
+                f"is a manager, not a field. Remove the annotation: "
+                f"{name} = {type(value).__name__}()",
+                value=value,
+            )
+
         if isinstance(value, models.Field):
             field = value
             _check_field_matches(field, annotation, fail)

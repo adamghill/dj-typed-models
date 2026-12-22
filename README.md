@@ -243,6 +243,27 @@ If a quoted model never gets defined, `manage.py check` reports it as `fields.E3
 
 Ruff's `UP037` rule removes quotes that it considers unnecessary. Turn it off for your models if it removes these.
 
+## Managers
+
+A custom manager isn't a field, so it doesn't need an annotation:
+
+```python
+from django.db import models
+
+
+class PostManager(models.Manager["Post"]):
+    def live(self) -> "models.QuerySet[Post]":
+        return self.filter(live=True)
+
+
+class Post(TypedModel):
+    live: bool = False
+
+    objects = PostManager()
+```
+
+Type checkers know `Post.objects.live()`. With `objects = PostQuerySet.as_manager()`, they only know your methods after `.all()`: `Post.objects.all().live()`.
+
 ## Meta options
 
 Set them as class arguments, in a `Meta` class, or both:
