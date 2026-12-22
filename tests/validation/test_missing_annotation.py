@@ -22,7 +22,7 @@ def test_field_helper_without_type_annotation_raises_error():
     assert error.model_name == "BadNoAnnotationModel"
     assert error.field_name == "name"
     assert "is a Django field but has no type annotation" in str(error)
-    assert "Add a type annotation like: name: str = Char(max_length=50)" in str(error)
+    assert "Add a type annotation like: name: str = ..." in str(error)
 
 
 def test_unannotated_bare_class_reference_raises_error():

@@ -236,6 +236,18 @@ def _get_name(annotation: typing.Any) -> str:
     return str(annotation)
 
 
+def get_python_type_name(field: models.Field) -> str:
+    """Get the annotation to suggest for a field."""
+
+    if isinstance(field, models.ManyToManyField):
+        return "Many[Model]"
+
+    if isinstance(field, models.ForeignKey):
+        return "Model"
+
+    return _FIELD_TO_TYPES.get(type(field), (typing.Any,))[0].__name__
+
+
 def _create_field(
     annotation: FieldAnnotation, fail: Callable[..., typing.NoReturn]
 ) -> models.Field:

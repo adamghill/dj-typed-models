@@ -12,6 +12,7 @@ from django.db.models.base import ModelBase as DjangoModelBase
 from dj_typed_models.annotations import get_annotations
 from dj_typed_models.errors import TypedModelError
 from dj_typed_models.utils import (
+    get_python_type_name,
     inject_meta_options,
     process_annotations,
 )
@@ -115,9 +116,10 @@ class TypedModelBase(DjangoModelBase):
                 and isinstance(value, models.Field)
                 and field_name not in annotations
             ):
+                python_type = get_python_type_name(value)
                 raise TypedModelError(
                     f"Field '{name}.{field_name}' is a Django field but has no type annotation. "
-                    f"Add a type annotation like: {field_name}: str = Char(max_length=50)",
+                    f"Add a type annotation like: {field_name}: {python_type} = ...",
                     model_name=name,
                     field_name=field_name,
                     value=value,
