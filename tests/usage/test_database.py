@@ -21,6 +21,7 @@ def test_migrations_match_models():
     call_command("makemigrations", "shop", check=True, dry_run=True, verbosity=0)
 
 
+@pytest.mark.django_db
 def test_system_checks_pass():
     call_command("check", "shop", fail_level="WARNING", verbosity=0)
 
