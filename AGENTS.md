@@ -1,94 +1,73 @@
-# AI Agent Guide: dj-typed-models
+# AGENTS.md
 
-This document provides essential context for AI agents working on `dj-typed-models`. It outlines the architecture, key implementation patterns, and testing strategies to ensure consistency and correctness.
+`dj-typed-models` defines Django models with Python type annotations. The annotation is the Python
+type, and the value is configuration.
 
-## Project Overview
+It's experimental, and it's about developer experience rather than speed: what an editor or type
+checker shows, and how clear an error is, matter most.
 
-`dj-typed-models` allows defining Django ORM models using Python type hints. It automatically converts these hints into standard Django model fields at class creation time.
+## Conventions
 
-## Core Architecture
+Follows [django-lib-conventions](https://github.com/adamghill/django-lib-conventions)
+(`../django-lib-conventions/docs/conventions.md`), and not dj-bebop's layer for drop-in libraries.
+What's different here:
 
-### 1. `TypedModelBase` Metaclass
-Located in `src/dj_typed_models/models.py`, `TypedModelBase` is the heart of the library. It inherits from `django.db.models.base.ModelBase`.
+- There are no benchmarks. The work happens once, when a class is created.
+- pyright and mypy are development dependencies, because `tests/integration` runs them on example
+  models. `just type` still checks `src` with ty only.
+- Tests are grouped by topic in `tests/<topic>/` instead of `tests/unit/`.
+- CI runs only when started by hand until the repo is public.
 
-- **Class Creation**: It intercepts `__new__` to process annotations before Django's own metaclass takes over.
-- **Annotation Processing**: It uses `process_annotations` to convert type hints into Django fields.
-- **Python 3.14+ Support**: It handles deferred annotations (PEP 649) via `__annotate_func__`.
-
-### 2. `dataclass_transform`
-Both `TypedModelBase` and the `@model` decorator are decorated with `@typing.dataclass_transform(kw_only_default=True)`. This is CRITICAL for IDE intellisense (Pyright, Pylance, etc.), as it tells the language server to treat these classes as if they were dataclasses, generating proper `__init__` signatures from the fields.
-
-### 3. Field Mapping Logic
-The logic for mapping Python types to Django fields is in `src/dj_typed_models/utils.py:get_django_field`.
-
-- **Recursive Extraction**: It handles `Optional[T]`, `T | None`, and `Annotated[T, ...]`.
-- **Defaults**: It respects standard Python default assignments (e.g., `name: str = "default"`).
-- **Fallbacks**: It defaults to `CharField` for unknown types.
-
-## Key Implementation Patterns
-
-### Using `Annotated` for Field Options
-In `src/dj_typed_models/fields.py`, we define "Safe Fields" like `Char`, `Integer`, etc. These are not real types but helpers that return `Annotated`.
-
-```python
-# Returns Annotated[str, FieldParams(max_length=255)]
-name: Char(max_length=255)
+```bash
+just sync    # .venv and the git hooks
+just check   # lint, type-check and test: run before you commit
+just matrix  # every supported Python and Django
 ```
 
-The `FieldParams` object is then extracted by `get_django_field` to populate Django field arguments.
+## How it works
 
-### The `@model` Decorator
-Defined in `src/dj_typed_models/decorators.py`, this decorator allows defining models without inheriting from `dj_typed_models.models.Model`. It dynamically creates a new class inheriting from `django.db.models.Model` and uses `TypedModelBase`.
+`TypedModelBase.__new__` in `models.py` runs before Django's `ModelBase` and changes the class's
+attributes:
 
-## Testing Strategy
+1. `annotations.py` evaluates the annotations. References to models that don't exist yet become
+   `ForwardRef`.
+2. `_extract_field_docstrings` in `models.py` reads the source file for `help_text`.
+3. `process_annotations` in `utils.py` parses each annotation once into a `FieldAnnotation`, then
+   creates the field, or checks and completes the one from a helper.
+4. `inject_meta_options` in `utils.py` merges class arguments into `Meta`.
 
-The project uses `pytest` and places a heavy emphasis on integration with type checkers.
+The helpers in `fields.py` return a real Django field, but their return type is the Python type, so
+that `name: str = Char()` is valid to a type checker. A relationship helper without a target uses
+the `__unset__` placeholder until step 3.
 
-- **Type Checker Tests**: `tests/integration/` contains tests that run `pyright`, `mypy`, and others against sample files to verify that intellisense and type checking work as expected.
-- **Cwd Awareness**: Many tests rely on running from the project root to correctly pick up configuration (like `pyproject.toml`).
+## Rules
 
-## Testing Guidelines
+- **Never lose a field or option silently.** Raise `TypedModelError` with the model and field name.
+- **A typed model equals the plain Django model it replaces**, including field order and
+  migrations. `tests/usage/test_plain_django.py` compares them.
+- **Type checkers must agree with `tests/integration/examples/usage.py`.** A change to a helper's
+  signature or to `TypedModel` needs an example there.
+- **Every README example runs as a test.** One that defines a class named `Wrong` must raise
+  `TypedModelError`.
 
-### Directory Structure
+To support another type, add it to `_TYPE_TO_FIELD` in `utils.py`. To add a helper, add it to
+`fields.py`, `__init__.py`, `_FIELD_TO_TYPES` in `utils.py`, and the README.
 
-All test files must be organized under subdirectories named after the namespace/module they test:
+## Django and Python internals
 
-```
-tests/
-├── fields/           # Field-related tests
-│   ├── test_scalar.py
-│   ├── test_string.py
-│   └── test_foreign_key.py
-├── meta/             # Meta configuration tests
-│   └── test_app_label.py
-├── validation/       # Error handling tests
-│   └── test_annotation_mismatch.py
-└── integration/      # Type checker integration tests
-```
+Check these for each new release:
 
-### Test Organization Principles
+- `ModelBase.__new__`: how it inherits `Meta`, and that it passes class arguments on
+- `Field.creation_counter`: field order
+- `Field.remote_field.model` and `ManyToManyRel.symmetrical`: set after the field is created
+- `Field.default`, `null`, `blank`, `choices` and `help_text`: set after the field is created
+- `annotationlib.get_annotate_from_class_namespace`, and the code and closure of `__annotate__`
+  functions (Python 3.14+)
 
-1. **One thing per test**: Each test function verifies exactly one behavior with a clear, descriptive name:
-   - ✅ Good: `test_char_field_creates_charfield_with_max_length()`
-   - ❌ Bad: `test_scalar_field_sentinels()` (tests too many things)
+## Tests
 
-2. **Flat functions over classes**: Use pytest functions instead of class-based organization:
-   - ✅ Good: `def test_something(): ...`
-   - ❌ Bad: `class TestSomething: def test_method(self): ...`
-
-3. **File naming**: Name files after what they test:
-   - ✅ Good: `tests/fields/test_scalar.py`
-   - ❌ Bad: `tests/test_fields.py` (too broad)
-
-4. **Integration tests stay separate**: Keep type checker tests in `tests/integration/`
-
-## Common Tasks for Agents
-
-- **Adding a New Field Type**: Update `get_django_field` in `utils.py` and add a corresponding helper in `fields.py` if needed.
-- **Debugging Intellisense**: Check if `dataclass_transform` is being applied correctly and verify if the field is correctly represented in the `__annotations__` or `FieldParams`.
-- **Handling Meta Options**: Use `inject_meta_options` in `utils.py` to ensure options passed via decorators or base classes are correctly merged into the inner `Meta` class.
-
-## Gotchas
-
-- **Django's `ModelBase`**: Always ensure `super().__new__` is called at the end of metaclass processing to let Django finish its setup (attaching managers, etc.).
-- **Recursion**: When modifying or inheriting from `Model`, be careful not to trigger circular references in the metaclass.
+- One behaviour per test, in a flat function with a name that describes it.
+- Name a file after what it tests, in a folder for the topic: `tests/fields/test_enum.py`.
+- `tests/shop` is an app with migrations. After you change its models, change `plain_models.py`
+  too, and recreate the migration.
+- Decisions are recorded in `docs/adr/`.

@@ -1,0 +1,10 @@
+# Architecture decision records
+
+An ADR records a choice between alternatives. Bug fixes live in commit messages, and the rules they
+left behind live in `AGENTS.md`.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| 0001 | [The annotation is the type, and the value is configuration](0001-annotation-is-the-type.md) | Accepted |
+| 0002 | [Only quoted names can refer to models that are defined later](0002-quoted-names-are-lazy.md) | Accepted |
+| 0003 | [Meta options are class arguments, not a decorator](0003-class-arguments-for-meta.md) | Accepted |
