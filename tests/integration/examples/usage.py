@@ -25,6 +25,7 @@ from dj_typed_models import (
     Float,
     ForeignKey,
     Generated,
+    GenericForeignKey,
     Image,
     Integer,
     IPAddress,
@@ -78,6 +79,8 @@ class Document(TypedModel):
     cover: ImageFieldFile = Image(blank=True)
     pages: int = 0
     sheets: int = Generated(expression="pages", output_field=IntegerField(), db_persist=True)
+    object_id: int = 0
+    target: Post | Author | None = GenericForeignKey()
 
     objects = DocumentManager()
 
@@ -119,6 +122,13 @@ assert_type(document.cover.width, int)
 assert_type(Document.objects.live().first(), Document | None)
 Document.objects.get().status.label.upper()
 Document.objects.alive()  # error
+
+# Generic foreign keys are one of the annotated models
+assert_type(document.target, Post | Author | None)
+document.target.title  # error
+
+if isinstance(document.target, Post):
+    document.target.title.upper()
 
 # The constructor is checked
 Post(title=123, author=author)  # error

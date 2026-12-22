@@ -245,6 +245,10 @@ def get_python_type_name(field: models.Field) -> str:
     if isinstance(field, models.ForeignKey):
         return "Model"
 
+    if field.is_relation and field.many_to_one:
+        # A GenericForeignKey
+        return "Model | None"
+
     return _FIELD_TO_TYPES.get(type(field), (typing.Any,))[0].__name__
 
 

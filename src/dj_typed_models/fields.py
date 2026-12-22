@@ -1272,3 +1272,14 @@ def ManyToMany(
         cast(Any, field)._symmetrical_explicitly_set = True
 
     return field
+
+
+def GenericForeignKey(
+    ct_field: str = "content_type", fk_field: str = "object_id", *, for_concrete_model: bool = True
+) -> Any:
+    """GenericForeignKey. Annotate it with the possible models, e.g. `Post | Photo | None`."""
+
+    # Django can only import this after the apps are loaded
+    from django.contrib.contenttypes import fields
+
+    return fields.GenericForeignKey(ct_field, fk_field, for_concrete_model=for_concrete_model)

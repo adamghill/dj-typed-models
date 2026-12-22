@@ -222,6 +222,32 @@ class Book(TypedModel):
 
 `RelatedManager` comes from `django-stubs`, and only exists for type checkers.
 
+### Generic relationships
+
+Annotate a `GenericForeignKey` with the models that it can point to, or with `models.Model | None` if it can be any model. Include `None`, because that's what Django returns when the object was deleted:
+
+```python
+from django.contrib.contenttypes.models import ContentType
+
+from dj_typed_models import GenericForeignKey, TypedModel
+
+
+class Photo(TypedModel):
+    title: str
+
+
+class Video(TypedModel):
+    title: str
+
+
+class Comment(TypedModel):
+    content_type: ContentType
+    object_id: int
+    target: Photo | Video | None = GenericForeignKey("content_type", "object_id")
+```
+
+The annotation is only for type checkers: Django doesn't stop you from assigning another model.
+
 ### Models that are defined later
 
 Use quotes to refer to the model itself, to a model that is defined later, or to a model in another app:
