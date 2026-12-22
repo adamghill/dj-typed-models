@@ -1283,3 +1283,9 @@ def GenericForeignKey(
     from django.contrib.contenttypes import fields
 
     return fields.GenericForeignKey(ct_field, fk_field, for_concrete_model=for_concrete_model)
+
+
+def CompositePrimaryKey(*field_names: str) -> Any:
+    """CompositePrimaryKey. Annotate `pk` with a tuple of the fields' types."""
+
+    return models.CompositePrimaryKey(*field_names)

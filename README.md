@@ -148,6 +148,24 @@ class Report(TypedModel):
 
 An empty file is falsy, but never `None`, so `FieldFile | None` raises an error.
 
+### Composite primary keys
+
+Annotate `pk` with the types of the fields that it consists of:
+
+```python
+from dj_typed_models import CompositePrimaryKey, TypedModel
+
+
+class Order(TypedModel):
+    customer: str
+
+
+class OrderLine(TypedModel):
+    pk: tuple[int, int] = CompositePrimaryKey("order_id", "number")
+    order: Order
+    number: int
+```
+
 ### Other fields
 
 You can assign any Django field, including your own and those from other packages. Type checkers may report that the field isn't the annotated type. To avoid that, write a helper for it, which is a function that returns `Any`:

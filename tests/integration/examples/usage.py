@@ -19,6 +19,7 @@ from dj_typed_models import (
     Boolean,
     Char,
     Choices,
+    CompositePrimaryKey,
     DateTime,
     Decimal,
     File,
@@ -85,6 +86,12 @@ class Document(TypedModel):
     objects = DocumentManager()
 
 
+class Line(TypedModel):
+    pk: tuple[int, int] = CompositePrimaryKey("post_id", "number")
+    post: Post
+    number: int
+
+
 author = Author(name="Ada")
 post = Post(title="Hello", author=author)
 
@@ -122,6 +129,9 @@ assert_type(document.cover.width, int)
 assert_type(Document.objects.live().first(), Document | None)
 Document.objects.get().status.label.upper()
 Document.objects.alive()  # error
+
+# Composite primary keys are tuples
+assert_type(Line.objects.get().pk, tuple[int, int])
 
 # Generic foreign keys are one of the annotated models
 assert_type(document.target, Post | Author | None)

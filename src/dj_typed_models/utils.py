@@ -249,6 +249,9 @@ def get_python_type_name(field: models.Field) -> str:
         # A GenericForeignKey
         return "Model | None"
 
+    if isinstance(field, models.CompositePrimaryKey):
+        return "tuple"
+
     return _FIELD_TO_TYPES.get(type(field), (typing.Any,))[0].__name__
 
 
