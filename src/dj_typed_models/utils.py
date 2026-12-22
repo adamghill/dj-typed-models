@@ -12,6 +12,7 @@ from enum import Enum
 from uuid import UUID
 
 from django.db import models
+from django.db.models.fields.files import FieldFile, ImageFieldFile
 from django.utils.functional import Promise
 
 from dj_typed_models.errors import TypedModelError
@@ -33,6 +34,8 @@ _TYPE_TO_FIELD: dict[type, Callable[..., models.Field]] = {
     UUID: models.UUIDField,
     bytes: models.BinaryField,
     dict: models.JSONField,
+    FieldFile: models.FileField,
+    ImageFieldFile: models.ImageField,
 }
 
 # The types that a field can be annotated with. Other fields, e.g. custom ones, aren't checked.
@@ -43,6 +46,7 @@ _FIELD_TO_TYPES: dict[type[models.Field], tuple[type, ...]] = {
     models.URLField: (str,),
     models.SlugField: (str,),
     models.GenericIPAddressField: (str,),
+    models.FilePathField: (str,),
     models.IntegerField: (int,),
     models.BigIntegerField: (int,),
     models.SmallIntegerField: (int,),
@@ -59,6 +63,8 @@ _FIELD_TO_TYPES: dict[type[models.Field], tuple[type, ...]] = {
     models.UUIDField: (UUID,),
     models.BinaryField: (bytes,),
     models.JSONField: (dict, list),
+    models.FileField: (FieldFile,),
+    models.ImageField: (ImageFieldFile, FieldFile),
 }
 
 # Other types that are safe to use as a default for an annotation
@@ -66,6 +72,9 @@ _COMPATIBLE_DEFAULTS: dict[type, tuple[type, ...]] = {
     str: (Promise,),
     float: (int,),
     Decimal: (int, float),
+    # The name of the file
+    FieldFile: (str,),
+    ImageFieldFile: (str,),
 }
 
 
@@ -150,6 +159,14 @@ def process_annotations(
         if annotation.is_many and annotation.is_nullable:
             fail(
                 "is a many-to-many relationship, which can be empty but not None. Remove '| None'."
+            )
+
+        if annotation.is_nullable and any(
+            issubclass(t, FieldFile) for t in annotation.python_types
+        ):
+            fail(
+                "is a file, which can be empty but not None: Django always returns a "
+                "FieldFile. Remove '| None', and use blank=True for an optional file."
             )
 
         if isinstance(value, models.Field):

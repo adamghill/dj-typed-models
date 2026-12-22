@@ -8,6 +8,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, cast, overload
 
 from django.db import models
+from django.db.models.fields.files import FieldFile, ImageFieldFile
 
 from dj_typed_models.errors import TypedModelError
 
@@ -859,6 +860,85 @@ def Binary(
             help_text=help_text,
             validators=validators or [],
             error_messages=error_messages,
+            **kwargs,
+        ),
+    )
+
+
+def File(
+    *,
+    upload_to: str | Callable[[Any, str], str] = "",
+    storage: Any = None,
+    max_length: int = 100,
+    blank: bool | NotProvided = _NOT_PROVIDED,
+    **kwargs: Any,
+) -> FieldFile:
+    """FileField. Use `blank=True` for an optional file."""
+
+    return cast(
+        FieldFile,
+        _field(
+            models.FileField,
+            upload_to=upload_to,
+            storage=storage,
+            max_length=max_length,
+            blank=blank,
+            **kwargs,
+        ),
+    )
+
+
+def Image(
+    *,
+    upload_to: str | Callable[[Any, str], str] = "",
+    storage: Any = None,
+    width_field: str | None = None,
+    height_field: str | None = None,
+    max_length: int = 100,
+    blank: bool | NotProvided = _NOT_PROVIDED,
+    **kwargs: Any,
+) -> ImageFieldFile:
+    """ImageField, which needs Pillow. Use `blank=True` for an optional image."""
+
+    return cast(
+        ImageFieldFile,
+        _field(
+            models.ImageField,
+            upload_to=upload_to,
+            storage=storage,
+            width_field=width_field,
+            height_field=height_field,
+            max_length=max_length,
+            blank=blank,
+            **kwargs,
+        ),
+    )
+
+
+def FilePath(
+    *,
+    path: str | Callable[[], str] = "",
+    match: str | None = None,
+    recursive: bool = False,
+    allow_files: bool = True,
+    allow_folders: bool = False,
+    max_length: int = 100,
+    default: str | NotProvided = _NOT_PROVIDED,
+    **kwargs: Any,
+) -> str:
+    """FilePathField."""
+
+    return cast(
+        str,
+        _field(
+            models.FilePathField,
+            path=path,
+            match=match,
+            recursive=recursive,
+            allow_files=allow_files,
+            allow_folders=allow_folders,
+            max_length=max_length,
+            default=default,
             **kwargs,
         ),
     )

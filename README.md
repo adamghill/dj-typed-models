@@ -51,6 +51,8 @@ Also install [`django-stubs`](https://github.com/typeddjango/django-stubs) as a 
 | `dict`, `dict[str, int]` | `JSONField` | |
 | `TextChoices`, or another `str` enum | `CharField` | Sets `choices`, and `max_length` to the longest value |
 | `IntegerChoices`, or another `int` enum | `IntegerField` | Sets `choices` |
+| `FieldFile` | `FileField` | From `django.db.models.fields.files` |
+| `ImageFieldFile` | `ImageField` | From the same module. Needs Pillow |
 | A model | `ForeignKey` | `on_delete=CASCADE` |
 | `Many[Model]` | `ManyToManyField` | |
 
@@ -129,16 +131,43 @@ class Product(TypedModel):
     price: decimal.Decimal = Decimal(max_digits=8, decimal_places=2)
 ```
 
-The helpers are `BigInteger`, `Binary`, `Boolean`, `Char`, `Choices`, `Date`, `DateTime`, `Decimal`, `Duration`, `Email`, `Float`, `Integer`, `IPAddress`, `JSON`, `PositiveBigInteger`, `PositiveInteger`, `PositiveSmallInteger`, `Slug`, `SmallInteger`, `Text`, `Time`, `URL` and `UUID`.
+The helpers are `BigInteger`, `Binary`, `Boolean`, `Char`, `Choices`, `Date`, `DateTime`, `Decimal`, `Duration`, `Email`, `File`, `FilePath`, `Float`, `Image`, `Integer`, `IPAddress`, `JSON`, `PositiveBigInteger`, `PositiveInteger`, `PositiveSmallInteger`, `Slug`, `SmallInteger`, `Text`, `Time`, `URL` and `UUID`.
 
-For anything else, assign a Django field:
+### Files
 
 ```python
+from django.db.models.fields.files import FieldFile
+
+from dj_typed_models import File, TypedModel
+
+
+class Report(TypedModel):
+    file: FieldFile = File(upload_to="reports")
+    appendix: FieldFile = File(upload_to="reports", blank=True)
+```
+
+An empty file is falsy, but never `None`, so `FieldFile | None` raises an error.
+
+### Other fields
+
+You can assign any Django field, including your own and those from other packages. Type checkers may report that the field isn't the annotated type. To avoid that, write a helper for it, which is a function that returns `Any`:
+
+```python
+from typing import Any
+
 from django.db import models
 
 
-class Person(TypedModel):
-    photo: str = models.FilePathField(path="/photos")
+class ColorField(models.CharField):
+    pass
+
+
+def Color(**kwargs: Any) -> Any:
+    return ColorField(**kwargs)
+
+
+class Theme(TypedModel):
+    background: str = Color(max_length=7)
 ```
 
 ## Relationships
@@ -269,6 +298,7 @@ These work when they run, but type checkers report them as errors:
 
 - `post.author_id`
 - `Post(id=1)` and `Post(author_id=1)`
+- `Report(file=ContentFile(...))`. Use `report.file.save()` instead.
 
 Type checkers also expect every field without a value as a constructor argument, although Django doesn't.
 

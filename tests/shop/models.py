@@ -6,6 +6,7 @@ import uuid
 from enum import Enum
 
 from django.db import models
+from django.db.models.fields.files import FieldFile
 
 from dj_typed_models import (
     JSON,
@@ -13,6 +14,7 @@ from dj_typed_models import (
     Char,
     DateTime,
     Decimal,
+    File,
     ForeignKey,
     Many,
     ManyToMany,
@@ -44,6 +46,7 @@ class Product(Named):
     category: Category = ForeignKey(on_delete=models.PROTECT, related_name="products")
     status: Status = Status.DRAFT
     size: Size = Size.SMALL
+    photo: FieldFile = File(upload_to="photos", blank=True)
     price: decimal.Decimal = Decimal(max_digits=8, decimal_places=2, default=0)
     tags: "Many[Tag]" = ManyToMany(related_name="products")
     attributes: dict[str, str] = {}

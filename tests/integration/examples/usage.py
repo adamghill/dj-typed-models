@@ -10,6 +10,7 @@ import uuid
 from typing import TYPE_CHECKING, ClassVar, assert_type
 
 from django.db.models import QuerySet, TextChoices
+from django.db.models.fields.files import FieldFile, ImageFieldFile
 
 from dj_typed_models import (
     JSON,
@@ -19,8 +20,10 @@ from dj_typed_models import (
     Choices,
     DateTime,
     Decimal,
+    File,
     Float,
     ForeignKey,
+    Image,
     Integer,
     IPAddress,
     Many,
@@ -63,6 +66,8 @@ class Status(TextChoices):
 
 class Document(TypedModel):
     status: Status = Choices(Status, default=Status.DRAFT)
+    file: FieldFile = File(upload_to="files")
+    cover: ImageFieldFile = Image(blank=True)
 
 
 author = Author(name="Ada")
@@ -93,10 +98,12 @@ post.tags.add("python")  # error
 post.tags.append(Tag(name="python"))  # error
 list(post.tags)  # error
 
-# Enums
+# Enums and files
 document = Document(status=Status.LIVE)
 assert_type(document.status, Status)
 document.status.label.upper()
+document.file.url.upper()
+assert_type(document.cover.width, int)
 Document.objects.get().status.label.upper()
 
 # The constructor is checked
@@ -124,6 +131,7 @@ class BadDefaults(TypedModel):
 # The helper matches the annotation
 class BadHelpers(TypedModel):
     age: int = Char()  # error
+    photo: str = File()  # error
     state: Status = Char()  # error
     name: str = Integer()  # error
 

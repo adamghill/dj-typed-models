@@ -35,6 +35,7 @@ class Product(Named):
     size = models.CharField(
         max_length=1, choices=[("s", "SMALL"), ("l", "LARGE")], default=Size.SMALL
     )
+    photo = models.FileField(upload_to="photos", blank=True)
     price = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     tags = models.ManyToManyField(Tag, related_name="products")
     attributes = models.JSONField(default=dict)

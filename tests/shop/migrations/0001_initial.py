@@ -102,6 +102,7 @@ class Migration(migrations.Migration):
                         max_length=1,
                     ),
                 ),
+                ("photo", models.FileField(blank=True, upload_to="photos")),
                 (
                     "price",
                     models.DecimalField(decimal_places=2, default=0, max_digits=8),
