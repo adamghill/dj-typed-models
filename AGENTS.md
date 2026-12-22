@@ -60,6 +60,7 @@ Check these for each new release:
 - `ModelBase.__new__`: how it inherits `Meta`, and that it passes class arguments on
 - `Field.creation_counter`: field order
 - `Field.remote_field.model` and `ManyToManyRel.symmetrical`: set after the field is created
+- `Field.from_db_value`, `to_python` and `value_from_object`: set on the instance of an enum field
 - `Field.default`, `null`, `blank`, `choices` and `help_text`: set after the field is created
 - `annotationlib.get_annotate_from_class_namespace`, and the code and closure of `__annotate__`
   functions (Python 3.14+)

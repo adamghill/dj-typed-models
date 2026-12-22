@@ -6,6 +6,8 @@ The first release.
 
 - Add `TypedModel`, which creates Django fields from type annotations.
 - Add helpers, such as `Char` and `ForeignKey`, to configure fields.
+- Add `Many`, the type of a many-to-many relationship.
+- Add enum fields, whose values are members of the enum when they are loaded.
 - Add `Meta` options as class arguments.
 - Add `help_text` from the string after a field.
 - Add references to models that are defined later, with quotes.

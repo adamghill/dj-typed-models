@@ -4,12 +4,16 @@ import datetime
 import decimal
 import uuid
 from collections.abc import Callable
+from enum import Enum
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, cast, overload
 
 from django.db import models
 
+from dj_typed_models.errors import TypedModelError
+
 _T = TypeVar("_T")
 _M = TypeVar("_M", bound=models.Model)
+_E = TypeVar("_E", bound=Enum)
 
 # ---------------------------------------------------------------------------
 # Shared common kwargs used across all scalar fields
@@ -860,10 +864,40 @@ def Binary(
     )
 
 
-def Choices(choices: type, **kwargs: Any) -> str:
-    """CharField with choices — pass an Enum class as the first argument."""
+def create_enum_field(enum: type[Enum], **options: Any) -> models.Field | None:
+    """Create the field that stores an enum, or `None` if its values can't be stored."""
 
-    return cast(str, _field(models.CharField, choices=choices, **kwargs))
+    values = [member.value for member in enum]
+
+    if values and issubclass(enum, str):
+        options.setdefault("max_length", max(len(value) for value in values))
+        return _field(models.CharField, choices=get_enum_choices(enum), **options)
+
+    if values and issubclass(enum, int):
+        return _field(models.IntegerField, choices=get_enum_choices(enum), **options)
+
+    # Django would store "Color.RED" instead of the value
+    return None
+
+
+def get_enum_choices(enum: type[Enum]) -> list[tuple[Any, Any]]:
+    if issubclass(enum, models.Choices):
+        return enum.choices
+
+    return [(member.value, member.name) for member in enum]
+
+
+def Choices(choices: type[_E], **kwargs: Any) -> _E:
+    """The field for an enum: a CharField or an IntegerField, depending on its values."""
+
+    field = create_enum_field(choices, **kwargs)
+
+    if field is None:
+        raise TypedModelError(
+            f"Choices({choices.__name__}) needs an enum with str or int members.", value=choices
+        )
+
+    return cast(_E, field)
 
 
 if TYPE_CHECKING:

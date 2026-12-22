@@ -3,6 +3,7 @@
 import datetime
 import decimal
 import uuid
+from enum import Enum
 
 from django.db import models
 
@@ -25,6 +26,11 @@ class Status(models.TextChoices):
     LIVE = "live"
 
 
+class Size(str, Enum):  # noqa: UP042 - `str()` of a member is "Size.SMALL", unlike a StrEnum
+    SMALL = "s"
+    LARGE = "l"
+
+
 class Named(TypedModel, abstract=True, ordering=["name"]):
     name: str = Char(max_length=100)
     """Shown to customers."""
@@ -37,6 +43,7 @@ class Category(Named):
 class Product(Named):
     category: Category = ForeignKey(on_delete=models.PROTECT, related_name="products")
     status: Status = Status.DRAFT
+    size: Size = Size.SMALL
     price: decimal.Decimal = Decimal(max_digits=8, decimal_places=2, default=0)
     tags: "Many[Tag]" = ManyToMany(related_name="products")
     attributes: dict[str, str] = {}

@@ -80,6 +80,28 @@ class Person(TypedModel):
     settings: dict = {}  # Copied for each instance
 ```
 
+### Enums
+
+A field that is annotated with an enum gives you members of that enum when it's loaded from the database or set by a form. In plain Django, it's a `str` or an `int`:
+
+```python
+from django.db import models
+
+from dj_typed_models import Choices, TypedModel
+
+
+class Status(models.TextChoices):
+    DRAFT = "draft"
+    LIVE = "live"
+
+
+class Article(TypedModel):
+    status: Status = Status.DRAFT
+    previous: Status | None = Choices(Status, db_index=True)
+```
+
+Use the `Choices` helper to configure the field. A stored value that isn't in the enum is loaded unchanged.
+
 ### Help text
 
 A string after a field is its `help_text`:

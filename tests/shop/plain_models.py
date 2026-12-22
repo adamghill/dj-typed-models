@@ -5,7 +5,7 @@ import uuid
 from django.apps.registry import Apps
 from django.db import models
 
-from tests.shop.models import Status
+from tests.shop.models import Size, Status
 
 registry = Apps()
 
@@ -32,6 +32,9 @@ class Tag(Named):
 class Product(Named):
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     status = models.CharField(max_length=5, choices=Status.choices, default=Status.DRAFT)
+    size = models.CharField(
+        max_length=1, choices=[("s", "SMALL"), ("l", "LARGE")], default=Size.SMALL
+    )
     price = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     tags = models.ManyToManyField(Tag, related_name="products")
     attributes = models.JSONField(default=dict)

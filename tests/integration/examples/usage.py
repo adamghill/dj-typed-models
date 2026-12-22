@@ -9,13 +9,14 @@ import decimal
 import uuid
 from typing import TYPE_CHECKING, ClassVar, assert_type
 
-from django.db.models import QuerySet
+from django.db.models import QuerySet, TextChoices
 
 from dj_typed_models import (
     JSON,
     UUID,
     Boolean,
     Char,
+    Choices,
     DateTime,
     Decimal,
     Float,
@@ -55,6 +56,15 @@ class Token(TypedModel):
     price: decimal.Decimal = Decimal(default=0)
 
 
+class Status(TextChoices):
+    DRAFT = "draft"
+    LIVE = "live"
+
+
+class Document(TypedModel):
+    status: Status = Choices(Status, default=Status.DRAFT)
+
+
 author = Author(name="Ada")
 post = Post(title="Hello", author=author)
 
@@ -83,6 +93,12 @@ post.tags.add("python")  # error
 post.tags.append(Tag(name="python"))  # error
 list(post.tags)  # error
 
+# Enums
+document = Document(status=Status.LIVE)
+assert_type(document.status, Status)
+document.status.label.upper()
+Document.objects.get().status.label.upper()
+
 # The constructor is checked
 Post(title=123, author=author)  # error
 Post(titel="Hello", author=author)  # error
@@ -108,6 +124,7 @@ class BadDefaults(TypedModel):
 # The helper matches the annotation
 class BadHelpers(TypedModel):
     age: int = Char()  # error
+    state: Status = Char()  # error
     name: str = Integer()  # error
 
 

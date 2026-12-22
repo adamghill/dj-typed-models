@@ -15,7 +15,7 @@ from django.db import models
 from django.utils.functional import Promise
 
 from dj_typed_models.errors import TypedModelError
-from dj_typed_models.fields import Many
+from dj_typed_models.fields import Many, create_enum_field, get_enum_choices
 
 _UNSET_TO = "__unset__"
 
@@ -164,6 +164,7 @@ def process_annotations(
             if value is not None:
                 field.default = value
 
+        _convert_to_enum(field, annotation)
         _check_default(field, annotation, fail)
         _replace_mutable_default(field)
         _set_blank(field)
@@ -252,27 +253,13 @@ def _create_field(
 def _create_enum_field(
     enum: type[Enum], options: dict[str, typing.Any], fail: Callable[..., typing.NoReturn]
 ) -> models.Field:
-    values = [member.value for member in enum]
+    if field := create_enum_field(enum, **options):
+        return field
 
-    if values and issubclass(enum, str):
-        max_length = max(len(value) for value in values)
-        return models.CharField(max_length=max_length, choices=_get_choices(enum), **options)
-
-    if values and issubclass(enum, int):
-        return models.IntegerField(choices=_get_choices(enum), **options)
-
-    # Django would store "Color.RED" instead of the value
     fail(
         f"has annotation '{enum.__name__}', but only enums with str or int members can be stored. "
         f"Use Django's TextChoices or IntegerChoices, or Python's StrEnum or IntEnum."
     )
-
-
-def _get_choices(enum: type[Enum]) -> list[tuple[typing.Any, typing.Any]]:
-    if issubclass(enum, models.Choices):
-        return enum.choices
-
-    return [(member.value, member.name) for member in enum]
 
 
 def _check_field_matches(
@@ -348,7 +335,58 @@ def _set_null(
 
 def _set_choices(field: models.Field, annotation: FieldAnnotation) -> None:
     if annotation.enum and type(field) in _FIELD_TO_TYPES and not field.choices:
-        field.choices = _get_choices(annotation.enum)
+        field.choices = get_enum_choices(annotation.enum)
+
+
+def _convert_to_enum(field: models.Field, annotation: FieldAnnotation) -> None:
+    """Make loaded and cleaned values members of the enum, instead of the plain str or int.
+
+    These are set on the instance because a subclass of the field would end up in migrations.
+    """
+
+    if annotation.enum is None or type(field) not in _FIELD_TO_TYPES:
+        return
+
+    methods: dict[str, Callable[..., typing.Any]] = {
+        # Rows from the database
+        "from_db_value": functools.partial(_enum_from_db, annotation.enum),
+        # Forms, `full_clean` and fixtures
+        "to_python": functools.partial(_enum_to_python, annotation.enum, field.to_python),
+        # Form widgets and serializers use `str()`, which is "Color.RED" for some enums
+        "value_from_object": functools.partial(_enum_value_from_object, field.value_from_object),
+    }
+
+    for name, method in methods.items():
+        setattr(field, name, method)
+
+
+def _get_member(enum: type[Enum], value: typing.Any) -> typing.Any:
+    if value is None:
+        return None
+
+    try:
+        return enum(value)
+    except ValueError:
+        # Like Django, don't fail on e.g. an old row with a value that is no longer a choice
+        return value
+
+
+def _enum_from_db(enum: type[Enum], value: typing.Any, *_: typing.Any) -> typing.Any:
+    return _get_member(enum, value)
+
+
+def _enum_to_python(
+    enum: type[Enum], to_python: Callable[..., typing.Any], value: typing.Any
+) -> typing.Any:
+    return _get_member(enum, to_python(value))
+
+
+def _enum_value_from_object(
+    value_from_object: Callable[..., typing.Any], obj: models.Model
+) -> typing.Any:
+    value = value_from_object(obj)
+
+    return value.value if isinstance(value, Enum) else value
 
 
 def _set_blank(field: models.Field) -> None:
