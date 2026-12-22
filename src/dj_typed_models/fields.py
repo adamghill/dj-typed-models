@@ -89,7 +89,7 @@ def Char(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -124,7 +124,7 @@ def Text(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -159,7 +159,7 @@ def Integer(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -194,7 +194,7 @@ def BigInteger(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -229,7 +229,7 @@ def SmallInteger(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -264,7 +264,7 @@ def PositiveInteger(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -299,7 +299,7 @@ def PositiveSmallInteger(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -334,7 +334,7 @@ def PositiveBigInteger(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -369,7 +369,7 @@ def Float(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -408,7 +408,7 @@ def Decimal(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -443,7 +443,7 @@ def Boolean(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -480,7 +480,7 @@ def Email(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -517,7 +517,7 @@ def URL(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -554,7 +554,7 @@ def Slug(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -593,7 +593,7 @@ def IPAddress(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -632,7 +632,7 @@ def DateTime(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -671,7 +671,7 @@ def Date(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -710,7 +710,7 @@ def Time(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -745,7 +745,7 @@ def Duration(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -780,7 +780,7 @@ def UUID(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -819,7 +819,7 @@ def JSON(
             encoder=encoder,
             decoder=decoder,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )
@@ -854,7 +854,7 @@ def Binary(
             verbose_name=verbose_name,
             help_text=help_text,
             validators=validators or [],
-            error_messages=error_messages or {},
+            error_messages=error_messages,
             **kwargs,
         ),
     )

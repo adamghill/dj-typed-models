@@ -113,3 +113,17 @@ def test_list_without_model_raises_error():
 
             class Meta:
                 app_label = "test_app"
+
+
+def test_json_helper_with_list_type_args():
+    class JSONListArgsModel(TypedModel, app_label="test_app"):
+        tags: list[str] = JSON(default=list)
+
+    assert isinstance(JSONListArgsModel._meta.get_field("tags"), models.JSONField)
+
+
+def test_json_helper_with_dict_type_args():
+    class JSONDictArgsModel(TypedModel, app_label="test_app"):
+        counts: dict[str, int] = JSON(default=dict)
+
+    assert isinstance(JSONDictArgsModel._meta.get_field("counts"), models.JSONField)

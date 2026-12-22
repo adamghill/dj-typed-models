@@ -1,4 +1,4 @@
-"""Integration tests for static typing improvements in Phase 2."""
+"""Tests that field helpers create the right fields."""
 
 import datetime
 import decimal

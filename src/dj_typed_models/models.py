@@ -12,7 +12,6 @@ from django.db.models.base import ModelBase as DjangoModelBase
 from dj_typed_models.annotations import get_annotations
 from dj_typed_models.errors import TypedModelError
 from dj_typed_models.utils import (
-    convert_unannotated_fields,
     inject_meta_options,
     process_annotations,
 )
@@ -110,29 +109,22 @@ class TypedModelBase(DjangoModelBase):
 
         annotations = get_annotations(attrs, model_name=name, frame=frame)
 
-        # Phase 1.4: Check for Django fields without type annotations
         for field_name, value in attrs.items():
-            if field_name.startswith("_"):
-                continue
-            if isinstance(value, models.Field) and field_name not in annotations:
+            if (
+                not field_name.startswith("_")
+                and isinstance(value, models.Field)
+                and field_name not in annotations
+            ):
                 raise TypedModelError(
-                    f"Field '{field_name}' is a Django field but has no type annotation. "
+                    f"Field '{name}.{field_name}' is a Django field but has no type annotation. "
                     f"Add a type annotation like: {field_name}: str = Char(max_length=50)",
                     model_name=name,
                     field_name=field_name,
                     value=value,
                 )
 
-        # Extract docstrings from field annotations (Phase 6.1)
         _extract_field_docstrings(attrs, frame)
-
-        # Convert unannotated field assignments to annotations
-        convert_unannotated_fields(attrs, annotations)
-
-        # Create Django fields from annotations
         process_annotations(attrs, annotations, model_name=name)
-
-        # Handle Meta class and app_label
         inject_meta_options(attrs, kwargs, bases)
 
         return super().__new__(cls, name, bases, attrs, **kwargs)
@@ -175,6 +167,9 @@ class TypedModel(models.Model, metaclass=TypedModelBase):
     class Meta:
         abstract = True
 
+
+# Models shouldn't inherit a Meta that only makes this class abstract, because it ends up in migrations
+del TypedModel.Meta
 
 # Simple alias for convenience
 Model = TypedModel
