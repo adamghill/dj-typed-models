@@ -1,7 +1,5 @@
 """Tests for empty string defaults implying blank=True feature."""
 
-from django.db import models
-
 from dj_typed_models import TypedModel
 from dj_typed_models.fields import Char, Text
 

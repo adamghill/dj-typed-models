@@ -40,7 +40,9 @@ def test_list_options():
     """List-type options work."""
 
     class ListOptionModel(
-        TypedModel, ordering=["name", "-created"], default_permissions=["add", "change", "view", "delete"]
+        TypedModel,
+        ordering=["name", "-created"],
+        default_permissions=["add", "change", "view", "delete"],
     ):
         name: str
         created: models.DateTimeField

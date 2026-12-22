@@ -61,24 +61,27 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
 
     field_kwargs: dict[str, typing.Any] = {}
 
-    if origin in (typing.Union, getattr(types, "UnionType", None)) or (
-        hasattr(typing, "_UnionGenericAlias") and isinstance(annotation, typing._UnionGenericAlias)
-    ):
-        if type(None) in args or getattr(types, "NoneType", type(None)) in args:
-            # Strip None from args to find the actual type
-            none_types = (type(None), getattr(types, "NoneType", type(None)))
-            remaining_args = [arg for arg in args if arg not in none_types]
+    if (
+        origin in (typing.Union, getattr(types, "UnionType", None))
+        or (
+            hasattr(typing, "_UnionGenericAlias")
+            and isinstance(annotation, typing._UnionGenericAlias)
+        )
+    ) and (type(None) in args or getattr(types, "NoneType", type(None)) in args):
+        # Strip None from args to find the actual type
+        none_types = (type(None), getattr(types, "NoneType", type(None)))
+        remaining_args = [arg for arg in args if arg not in none_types]
 
-            if remaining_args:
-                annotation = remaining_args[0]
-                # Recompute origin and args for the new annotation
-                origin = typing.get_origin(annotation)
-                args = typing.get_args(annotation)
+        if remaining_args:
+            annotation = remaining_args[0]
+            # Recompute origin and args for the new annotation
+            origin = typing.get_origin(annotation)
+            args = typing.get_args(annotation)
 
-            # For Union with None, ALWAYS set null=True (| None means optional)
-            field_kwargs["null"] = True
-            # For blank: default to False unless explicitly True
-            field_kwargs["blank"] = False
+        # For Union with None, ALWAYS set null=True (| None means optional)
+        field_kwargs["null"] = True
+        # For blank: default to False unless explicitly True
+        field_kwargs["blank"] = False
 
     # Support for standard django fields as type hints
     if isinstance(annotation, type) and issubclass(annotation, models.Field):
@@ -90,7 +93,9 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
 
     # A model that isn't defined yet
     if isinstance(annotation, typing.ForwardRef):
-        return models.ForeignKey(annotation.__forward_arg__, on_delete=models.CASCADE, **field_kwargs)
+        return models.ForeignKey(
+            annotation.__forward_arg__, on_delete=models.CASCADE, **field_kwargs
+        )
     elif origin is list and args and isinstance(args[0], typing.ForwardRef):
         return models.ManyToManyField(args[0].__forward_arg__)
 
@@ -120,16 +125,19 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
             actual_type = remaining[0]
 
     # Check if the type is known
-    if isinstance(actual_type, type) and actual_type not in known_types:
-        if not issubclass(actual_type, models.Model):  # assume that a Model subclass is a ForeignKey
-            raise TypedModelError(
-                f"Unknown annotation type '{actual_type.__name__}' in strict mode. "
-                f"Supported types: {', '.join(sorted(t.__name__ for t in known_types))}",
-                model_name="<unknown>",
-                field_name="<unknown>",
-                annotation=annotation,
-                value=None,
-            )
+    if (
+        isinstance(actual_type, type)
+        and actual_type not in known_types
+        and not issubclass(actual_type, models.Model)
+    ):  # assume that a Model subclass is a ForeignKey
+        raise TypedModelError(
+            f"Unknown annotation type '{actual_type.__name__}' in strict mode. "
+            f"Supported types: {', '.join(sorted(t.__name__ for t in known_types))}",
+            model_name="<unknown>",
+            field_name="<unknown>",
+            annotation=annotation,
+            value=None,
+        )
 
     # Map Python types to Django fields
     if annotation is str:
@@ -154,9 +162,7 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
         return models.UUIDField(**field_kwargs)
     elif annotation is bytes:
         return models.BinaryField(**field_kwargs)
-    elif annotation is dict:  # Support typing.Dict
-        return models.JSONField(**field_kwargs)
-    elif origin and origin is dict:  # Support typing.Dict
+    elif annotation is dict or (origin and origin is dict):  # Support typing.Dict
         return models.JSONField(**field_kwargs)
     elif origin and origin is list and args and not issubclass(args[0], models.Model):
         raise TypedModelError(
@@ -389,7 +395,11 @@ def _replace_mutable_default(field: models.Field) -> None:
     default_value = field.default
 
     if isinstance(default_value, dict | list | set):
-        field.default = functools.partial(copy.deepcopy, default_value) if default_value else type(default_value)
+        field.default = (
+            functools.partial(copy.deepcopy, default_value)
+            if default_value
+            else type(default_value)
+        )
 
 
 def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | str | None:
@@ -443,9 +453,10 @@ def process_annotations(
             none_types = (type(None), getattr(types, "NoneType", type(None)))
             ann_origin = typing.get_origin(annotation)
             ann_args = typing.get_args(annotation)
-            is_nullable_annotation = ann_origin in (typing.Union, getattr(types, "UnionType", None)) and any(
-                a in none_types for a in ann_args
-            )
+            is_nullable_annotation = ann_origin in (
+                typing.Union,
+                getattr(types, "UnionType", None),
+            ) and any(a in none_types for a in ann_args)
 
             # Validate annotation matches field type (Phase 1.1)
             _validate_field_annotation_match(value, annotation, model_name, name)
@@ -456,7 +467,12 @@ def process_annotations(
                 hasattr(value, "default")
                 and value.default == ""
                 and isinstance(
-                    value, models.CharField | models.TextField | models.EmailField | models.URLField | models.SlugField
+                    value,
+                    models.CharField
+                    | models.TextField
+                    | models.EmailField
+                    | models.URLField
+                    | models.SlugField,
                 )
                 and not getattr(value, "_blank_explicitly_set", False)
             ):
@@ -489,7 +505,10 @@ def process_annotations(
                             value=value,
                         )
                 # Propagate null=True from | None for FK/O2O
-                if isinstance(value, models.ForeignKey | models.OneToOneField) and is_nullable_annotation:
+                if (
+                    isinstance(value, models.ForeignKey | models.OneToOneField)
+                    and is_nullable_annotation
+                ):
                     if getattr(value, "_null_explicitly_set", False) and not value.null:
                         raise TypedModelError(
                             f"Field '{model_name}.{name}' has null=False but annotation '{annotation}' "
@@ -543,7 +562,12 @@ def process_annotations(
         # Phase 6.2: Empty string defaults imply blank=True for string fields
         default_value = field_kwargs.get("default", getattr(django_field, "default", None))
         if default_value == "" and isinstance(
-            django_field, models.CharField | models.TextField | models.EmailField | models.URLField | models.SlugField
+            django_field,
+            models.CharField
+            | models.TextField
+            | models.EmailField
+            | models.URLField
+            | models.SlugField,
         ):
             # Empty string default should always set blank=True
             django_field.blank = True
@@ -555,7 +579,9 @@ def process_annotations(
         attrs[name] = django_field
 
 
-def convert_unannotated_fields(attrs: dict[str, typing.Any], annotations: dict[str, typing.Any]) -> None:
+def convert_unannotated_fields(
+    attrs: dict[str, typing.Any], annotations: dict[str, typing.Any]
+) -> None:
     """Convert unannotated field assignments to annotations."""
 
     for name, value in attrs.items():

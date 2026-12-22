@@ -11,6 +11,7 @@ from dj_typed_models.fields import Char, Integer
 def test_incompatible_annotation_and_helper_raises_error():
     """Char helper with int annotation raises TypedModelError."""
     with pytest.raises(TypedModelError) as exc_info:
+
         class BadModel(TypedModel):
             name: int = Char(max_length=50)
 
@@ -27,6 +28,7 @@ def test_incompatible_annotation_and_helper_raises_error():
 
 def test_compatible_annotation_and_helper_works():
     """Matching types work fine."""
+
     class GoodModel(TypedModel):
         name: str = Char(max_length=50)
         age: int = Integer(default=18)
@@ -41,6 +43,7 @@ def test_compatible_annotation_and_helper_works():
 
 def test_optional_annotation_with_compatible_helper_works():
     """Optional[T] annotations are unwrapped correctly."""
+
     class OptionalModel(TypedModel):
         name: str | None = Char(max_length=50)
 

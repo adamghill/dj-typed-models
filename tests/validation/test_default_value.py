@@ -13,6 +13,7 @@ from dj_typed_models.fields import Char, Decimal, Float, Integer
 def test_default_value_mismatch_raises_error():
     """Default value not matching annotation raises error."""
     with pytest.raises(TypedModelError) as exc_info:
+
         class BadDefaultModel(TypedModel):
             name: str = Char(max_length=50, default=123)
 
@@ -28,6 +29,7 @@ def test_default_value_mismatch_raises_error():
 
 def test_matching_default_value_works():
     """Matching default values work fine."""
+
     class GoodDefaultModel(TypedModel):
         name: str = Char(max_length=50, default="test")
         age: int = Integer(default=25)
@@ -44,6 +46,7 @@ def test_matching_default_value_works():
 
 def test_callable_default_is_skipped():
     """Callable defaults are not validated."""
+
     def get_default_name() -> str:
         return "dynamic"
 

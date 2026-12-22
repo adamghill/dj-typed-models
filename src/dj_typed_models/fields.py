@@ -29,7 +29,9 @@ class NotProvided:
 _NOT_PROVIDED = NotProvided()
 
 
-def _field(field_class: type[models.Field], *, null: bool | NotProvided = _NOT_PROVIDED, **kwargs: Any) -> models.Field:
+def _field(
+    field_class: type[models.Field], *, null: bool | NotProvided = _NOT_PROVIDED, **kwargs: Any
+) -> models.Field:
     """Build a Django field, stripping NOT_PROVIDED defaults."""
 
     blank_explicitly_set = kwargs.get("blank") is not _NOT_PROVIDED and "blank" in kwargs
@@ -799,12 +801,12 @@ def JSON(
     validators: list[Any] | None = None,
     error_messages: dict[str, str] | None = None,
     **kwargs: Any,
-) -> dict:  # type: ignore[type-arg]
+) -> dict:
     """JSONField."""
 
     return cast(
         dict,
-        _field(  # type: ignore[type-arg]
+        _field(
             models.JSONField,
             null=null,
             default=default,
@@ -858,10 +860,10 @@ def Binary(
     )
 
 
-def Choices(choices: type, **kwargs: Any) -> str:  # type: ignore[return]
+def Choices(choices: type, **kwargs: Any) -> str:
     """CharField with choices — pass an Enum class as the first argument."""
 
-    return cast(str, models.CharField(choices=choices, **kwargs))  # type: ignore[return-value]
+    return cast(str, models.CharField(choices=choices, **kwargs))
 
 
 # ---------------------------------------------------------------------------

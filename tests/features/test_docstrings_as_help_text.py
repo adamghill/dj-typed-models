@@ -49,7 +49,8 @@ def test_multi_line_docstring_becomes_help_text():
 
     assert title_field.help_text == "The article title.\nThis should be catchy and informative."
     assert (
-        content_field.help_text == "The main content of the article.\nCan be multiple paragraphs with rich formatting."
+        content_field.help_text
+        == "The main content of the article.\nCan be multiple paragraphs with rich formatting."
     )
 
 

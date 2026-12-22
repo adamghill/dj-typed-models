@@ -58,22 +58,12 @@ class TestModel(TypedModel):
     # JSON field
     metadata: dict = JSON(default={"key": "value"})
 
-    # Relationship fields with explicit models
-    # Note: These would need actual model classes in practice
-    # parent: "TestModel" = ForeignKey("self", on_delete=models.CASCADE)
-    # related: list["TestModel"] = ManyToMany("self")
-
     class Meta:
         app_label = "test_app"
 
 
 def test_reveal_types():
     """Use reveal_type to verify static typing improvements."""
-
-    # Test relationship helpers with explicit models
-    # In practice, these would be actual model classes
-    # reveal_type(ForeignKey(TestModel, on_delete=models.CASCADE))  # Should be TestModel
-    # reveal_type(ForeignKey(on_delete=models.CASCADE))  # Should be Any
 
     # Test scalar field helpers return correct types
     char_field = Char(default="test")
@@ -166,9 +156,6 @@ def test_literal_types():
     # This should also type check correctly
     ip_field_both = IPAddress(protocol="both", default="::1")
     assert isinstance(ip_field_both, models.GenericIPAddressField)
-
-    # This should cause a type error if uncommented:
-    # bad_ip = IPAddress(protocol="invalid", default="127.0.0.1")
 
 
 def test_callable_defaults():

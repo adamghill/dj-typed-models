@@ -8,7 +8,7 @@ def pytest_configure():
     ]
 
     settings.configure(
-        SECRET_KEY="this-is-a-secret",
+        SECRET_KEY="this-is-a-secret",  # noqa: S106 - only used by tests
         MIDDLEWARE=[
             "django.contrib.sessions.middleware.SessionMiddleware",
             "django.contrib.messages.middleware.MessageMiddleware",

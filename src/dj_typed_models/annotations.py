@@ -74,7 +74,7 @@ def _get_raw_annotations(attrs: dict[str, typing.Any], model_name: str) -> dict[
         return {}
 
     # Python 3.14+ deferred annotations (PEP 649)
-    import annotationlib  # noqa: PLC0415
+    import annotationlib
 
     annotate = annotationlib.get_annotate_from_class_namespace(attrs)
 
@@ -83,7 +83,9 @@ def _get_raw_annotations(attrs: dict[str, typing.Any], model_name: str) -> dict[
 
     try:
         return _with_placeholders(
-            lambda placeholders: _call_annotate(typing.cast(types.FunctionType, annotate), placeholders)
+            lambda placeholders: _call_annotate(
+                typing.cast(types.FunctionType, annotate), placeholders
+            )
         )
     except Exception as e:
         raise TypedModelError(
@@ -92,12 +94,16 @@ def _get_raw_annotations(attrs: dict[str, typing.Any], model_name: str) -> dict[
         ) from e
 
 
-def _call_annotate(annotate: types.FunctionType, placeholders: dict[str, typing.Any]) -> dict[str, typing.Any]:
+def _call_annotate(
+    annotate: types.FunctionType, placeholders: dict[str, typing.Any]
+) -> dict[str, typing.Any]:
     """Call a compiler-generated `__annotate__` function with placeholders for names that don't exist yet."""
 
     closure = tuple(
         types.CellType(placeholders[name]) if name in placeholders else cell
-        for name, cell in zip(annotate.__code__.co_freevars, annotate.__closure__ or (), strict=True)
+        for name, cell in zip(
+            annotate.__code__.co_freevars, annotate.__closure__ or (), strict=True
+        )
     )
     global_names = {**annotate.__globals__, **placeholders}
 
@@ -124,7 +130,11 @@ def _is_undefined(annotation: typing.Any) -> bool:
 
 
 def _resolve(
-    annotation: typing.Any, namespace: dict[str, typing.Any], model_name: str, *, is_quoted: bool = False
+    annotation: typing.Any,
+    namespace: dict[str, typing.Any],
+    model_name: str,
+    *,
+    is_quoted: bool = False,
 ) -> typing.Any:
     if _is_undefined(annotation):
         name = annotation.__name__
@@ -168,7 +178,9 @@ def _resolve(
     return annotation
 
 
-def _evaluate_string(source: str, namespace: dict[str, typing.Any], model_name: str, *, is_quoted: bool) -> typing.Any:
+def _evaluate_string(
+    source: str, namespace: dict[str, typing.Any], model_name: str, *, is_quoted: bool
+) -> typing.Any:
     # These names always mean the class being defined, even if something else has the same name
     self_reference = typing.ForwardRef("self")
     names = {**namespace, "self": self_reference, model_name: self_reference}

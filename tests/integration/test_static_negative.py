@@ -1,6 +1,7 @@
 """Integration tests for static type checking (negative tests)."""
 
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import datetime
 import decimal
 import uuid
 from dj_typed_models.fields import (
-    Char, Integer, Float, Boolean, Decimal, Email, IPAddress, 
+    Char, Integer, Float, Boolean, Decimal, Email, IPAddress,
     DateTime, Date, Time, UUID, JSON, Binary,
 )
 
@@ -23,7 +24,7 @@ from dj_typed_models.fields import (
 # 1. Wrong default type for Char
 bad_char = Char(default=42)  # Should be str
 
-# 2. Wrong default type for Integer  
+# 2. Wrong default type for Integer
 bad_int = Integer(default="not an int")  # Should be int
 
 # 3. Wrong default type for Float
@@ -68,14 +69,21 @@ bad_binary = Binary(default="not bytes")  # Should be bytes or Callable
     try:
         # Run pyright on the test file
         result = subprocess.run(
-            ["pyright", "--outputjson", temp_file],
+            [
+                Path(sys.executable).parent / "pyright",
+                "--pythonpath",
+                sys.executable,
+                "--outputjson",
+                temp_file,
+            ],
             capture_output=True,
             text=True,
-            cwd=Path(__file__).parent.parent.parent.parent
+            cwd=Path(__file__).parent.parent.parent.parent,
         )
 
         # Parse JSON output
         import json
+
         output = json.loads(result.stdout)
 
         # Check that we got type errors
@@ -86,7 +94,9 @@ bad_binary = Binary(default="not bytes")  # Should be bytes or Callable
 
         print(f"Found {len(type_errors)} type errors:")
         for error in type_errors:
-            print(f"  - {error.get('message')} (line {error.get('range', {}).get('start', {}).get('line')})")
+            print(
+                f"  - {error.get('message')} (line {error.get('range', {}).get('start', {}).get('line')})"
+            )
 
         # Assert we have the expected number of type errors
         assert len(type_errors) >= 10, f"Expected at least 10 type errors, got {len(type_errors)}"
@@ -95,12 +105,14 @@ bad_binary = Binary(default="not bytes")  # Should be bytes or Callable
         error_messages = [e.get("message", "") for e in type_errors]
 
         # Should have errors about wrong default types
-        assert any("default" in msg and "type" in msg.lower() for msg in error_messages), \
+        assert any("default" in msg and "type" in msg.lower() for msg in error_messages), (
             "Should have errors about default type mismatches"
+        )
 
         # Should have error about invalid protocol value
-        assert any("protocol" in msg.lower() or "invalid" in msg.lower() for msg in error_messages), \
-            "Should have error about invalid protocol value"
+        assert any(
+            "protocol" in msg.lower() or "invalid" in msg.lower() for msg in error_messages
+        ), "Should have error about invalid protocol value"
 
         print("✅ All expected type errors were caught by pyright")
 
@@ -118,7 +130,7 @@ from dj_typed_models.fields import Char, Integer, IPAddress
 
 # These should cause type errors with mypy
 bad_char = Char(default=42)  # Should be str
-bad_int = Integer(default="not an int")  # Should be int  
+bad_int = Integer(default="not an int")  # Should be int
 bad_ip = IPAddress(protocol="invalid", default="127.0.0.1")  # Should be Literal type
 """
 
@@ -129,10 +141,10 @@ bad_ip = IPAddress(protocol="invalid", default="127.0.0.1")  # Should be Literal
     try:
         # Run mypy on the test file
         result = subprocess.run(
-            ["mypy", "--no-error-summary", temp_file],
+            [Path(sys.executable).parent / "mypy", "--no-error-summary", temp_file],
             capture_output=True,
             text=True,
-            cwd=Path(__file__).parent.parent.parent.parent
+            cwd=Path(__file__).parent.parent.parent.parent,
         )
 
         # Check that we got type errors
@@ -197,14 +209,21 @@ good_callable_datetime = DateTime(default=datetime.datetime.now)
     try:
         # Run pyright on the test file
         result = subprocess.run(
-            ["pyright", "--outputjson", temp_file],
+            [
+                Path(sys.executable).parent / "pyright",
+                "--pythonpath",
+                sys.executable,
+                "--outputjson",
+                temp_file,
+            ],
             capture_output=True,
             text=True,
-            cwd=Path(__file__).parent.parent.parent.parent
+            cwd=Path(__file__).parent.parent.parent.parent,
         )
 
         # Parse JSON output
         import json
+
         output = json.loads(result.stdout)
 
         # Check that we have no type errors
@@ -213,7 +232,9 @@ good_callable_datetime = DateTime(default=datetime.datetime.now)
 
         print(f"Found {len(type_errors)} type errors in positive test:")
         for error in type_errors:
-            print(f"  - {error.get('message')} (line {error.get('range', {}).get('start', {}).get('line')})")
+            print(
+                f"  - {error.get('message')} (line {error.get('range', {}).get('start', {}).get('line')})"
+            )
 
         # We expect 0 type errors for valid usage
         assert len(type_errors) == 0, f"Expected no type errors, got {len(type_errors)}"

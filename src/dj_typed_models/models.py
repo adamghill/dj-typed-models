@@ -42,7 +42,9 @@ def _get_class_nodes(source_file: str) -> dict[str, list[ast.ClassDef]]:
     return nodes
 
 
-def _extract_field_docstrings(attrs: dict[str, typing.Any], frame: types.FrameType | None = None) -> None:
+def _extract_field_docstrings(
+    attrs: dict[str, typing.Any], frame: types.FrameType | None = None
+) -> None:
     """Extract docstrings after field annotations and store them as __<field>_docstring__.
 
     `frame` is the frame that is executing the class statement.
@@ -56,17 +58,21 @@ def _extract_field_docstrings(attrs: dict[str, typing.Any], frame: types.FrameTy
 
         # The same name can be defined more than once, so use the definition that is being executed
         for node in nodes:
-            first_line = min([node.lineno, *(decorator.lineno for decorator in node.decorator_list)])
+            first_line = min(
+                [node.lineno, *(decorator.lineno for decorator in node.decorator_list)]
+            )
 
             if first_line <= frame.f_lineno <= (node.end_lineno or node.lineno):
                 _extract_docstrings_from_class_body(node, attrs)
                 break
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - help text is optional, so unreadable source is fine
         logging.getLogger(__name__).debug(f"Docstring extraction failed: {e}")
 
 
-def _extract_docstrings_from_class_body(class_node: ast.ClassDef, attrs: dict[str, typing.Any]) -> None:
+def _extract_docstrings_from_class_body(
+    class_node: ast.ClassDef, attrs: dict[str, typing.Any]
+) -> None:
     """Extract docstrings from a class body and populate attrs with __<field>_docstring__ entries."""
 
     statements = class_node.body
@@ -79,10 +85,13 @@ def _extract_docstrings_from_class_body(class_node: ast.ClassDef, attrs: dict[st
             if i + 1 < len(statements):
                 next_stmt = statements[i + 1]
 
-                if isinstance(next_stmt, ast.Expr) and isinstance(next_stmt.value, ast.Constant):
-                    if isinstance(next_stmt.value.value, str):
-                        docstring = textwrap.dedent(next_stmt.value.value).strip()
-                        attrs[f"__{field_name}_docstring__"] = docstring
+                if (
+                    isinstance(next_stmt, ast.Expr)
+                    and isinstance(next_stmt.value, ast.Constant)
+                    and isinstance(next_stmt.value.value, str)
+                ):
+                    docstring = textwrap.dedent(next_stmt.value.value).strip()
+                    attrs[f"__{field_name}_docstring__"] = docstring
 
 
 class TypedModelBase(DjangoModelBase):

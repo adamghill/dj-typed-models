@@ -11,6 +11,7 @@ from dj_typed_models.fields import ForeignKey, ManyToMany, OneToOne
 def test_foreign_key_with_non_model_annotation_raises_error():
     """ForeignKey with str annotation raises error."""
     with pytest.raises(TypedModelError) as exc_info:
+
         class BadFKModel(TypedModel):
             author: str = ForeignKey(on_delete=models.CASCADE)
 
@@ -27,6 +28,7 @@ def test_foreign_key_with_non_model_annotation_raises_error():
 def test_one_to_one_with_non_model_annotation_raises_error():
     """OneToOne with int annotation raises error."""
     with pytest.raises(TypedModelError) as exc_info:
+
         class BadO2OModel(TypedModel):
             profile: int = OneToOne(on_delete=models.CASCADE)
 
@@ -43,6 +45,7 @@ def test_one_to_one_with_non_model_annotation_raises_error():
 def test_many_to_many_with_non_model_in_list_raises_error():
     """ManyToMany with non-Model in list raises error."""
     with pytest.raises(TypedModelError) as exc_info:
+
         class BadM2MModel(TypedModel):
             tags: list[str] = ManyToMany()
 

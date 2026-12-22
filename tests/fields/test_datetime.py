@@ -1,6 +1,5 @@
 """Tests for datetime field types: DateTime, Date, Time, Duration."""
 
-import datetime
 from datetime import date, time, timedelta
 from datetime import datetime as dt
 
