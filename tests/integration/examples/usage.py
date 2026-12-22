@@ -7,7 +7,9 @@ only by those. Any other line must not be reported.
 import datetime
 import decimal
 import uuid
-from typing import assert_type
+from typing import TYPE_CHECKING, ClassVar, assert_type
+
+from django.db.models import QuerySet
 
 from dj_typed_models import (
     JSON,
@@ -20,13 +22,18 @@ from dj_typed_models import (
     ForeignKey,
     Integer,
     IPAddress,
+    Many,
     ManyToMany,
     TypedModel,
 )
 
+if TYPE_CHECKING:
+    from django.db.models.fields.related_descriptors import RelatedManager
+
 
 class Tag(TypedModel):
     name: str
+    posts: "ClassVar[RelatedManager[Post]]"
 
 
 class Author(TypedModel, db_table="authors", ordering=["name"]):
@@ -39,7 +46,7 @@ class Post(TypedModel):
     author: Author
     editor: Author | None = ForeignKey(related_name="edited")
     views: int = Integer(default=0)
-    tags: list[Tag] = ManyToMany()
+    tags: Many[Tag] = ManyToMany()
 
 
 class Token(TypedModel):
@@ -66,6 +73,15 @@ post.titel  # error
 # Implicit attributes
 post.id
 post.pk
+
+# Many-to-many relationships are managers
+post.tags.add(Tag(name="python"))
+assert_type(post.tags.all(), QuerySet[Tag])
+assert_type(post.tags.filter(name="python").first(), Tag | None)
+assert_type(Tag(name="python").posts.all(), QuerySet[Post])
+post.tags.add("python")  # error
+post.tags.append(Tag(name="python"))  # error
+list(post.tags)  # error
 
 # The constructor is checked
 Post(title=123, author=author)  # error
@@ -97,7 +113,5 @@ class BadHelpers(TypedModel):
 
 # Known limitations: these work, but type checkers can't see that
 post.author_id  # error
-post.tags.add(Tag(name="python"))  # error
-post.tags.all()  # error
 Post(id=1, title="Hello", author=author)  # error
 Post(title="Hello", author_id=1)  # error

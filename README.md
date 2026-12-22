@@ -52,11 +52,11 @@ Also install [`django-stubs`](https://github.com/typeddjango/django-stubs) as a 
 | `TextChoices`, or another `str` enum | `CharField` | Sets `choices`, and `max_length` to the longest value |
 | `IntegerChoices`, or another `int` enum | `IntegerField` | Sets `choices` |
 | A model | `ForeignKey` | `on_delete=CASCADE` |
-| `list[Model]` | `ManyToManyField` | |
+| `Many[Model]` | `ManyToManyField` | |
 
 Any other annotation raises an error. A `ClassVar` is ignored.
 
-Lists that aren't relationships need the `JSON` helper: `sizes: list[int] = JSON(default=list)`.
+A list isn't converted automatically. Use the `JSON` helper to store one: `sizes: list[int] = JSON(default=list)`.
 
 ### Nullable fields
 
@@ -126,7 +126,7 @@ class Person(TypedModel):
 ```python
 from django.db import models
 
-from dj_typed_models import ForeignKey, ManyToMany, OneToOne, TypedModel
+from dj_typed_models import ForeignKey, Many, ManyToMany, OneToOne, TypedModel
 
 
 class Author(TypedModel):
@@ -140,12 +140,36 @@ class Tag(TypedModel):
 class Post(TypedModel):
     author: Author  # A ForeignKey with on_delete=CASCADE
     editor: Author | None = ForeignKey(on_delete=models.SET_NULL, related_name="edited_posts")
-    tags: list[Tag] = ManyToMany(related_name="posts")
+    tags: Many[Tag] = ManyToMany(related_name="posts")
 
 
 class Draft(TypedModel):
     post: Post = OneToOne()
 ```
+
+A many-to-many attribute is a Django manager, with methods such as `post.tags.add()` and `post.tags.all()`, so it has its own type: `Many`. Assign `ManyToMany()` even without options, or type checkers expect `tags` as a constructor argument.
+
+### Reverse relationships
+
+Django adds these to the related model, so they aren't fields. To make type checkers aware of one, annotate it as a `ClassVar`, which doesn't create a field:
+
+```python
+from typing import TYPE_CHECKING, ClassVar
+
+if TYPE_CHECKING:
+    from django.db.models.fields.related_descriptors import RelatedManager
+
+
+class Author(TypedModel):
+    name: str
+    books: "ClassVar[RelatedManager[Book]]"
+
+
+class Book(TypedModel):
+    author: Author = ForeignKey(related_name="books")
+```
+
+`RelatedManager` comes from `django-stubs`, and only exists for type checkers.
 
 ### Models that are defined later
 
@@ -221,7 +245,6 @@ The test suite runs [ty](https://docs.astral.sh/ty/), [pyright](https://microsof
 
 These work when they run, but type checkers report them as errors:
 
-- `post.tags.add(tag)` and `post.tags.all()`, because `tags` is annotated as a `list`
 - `post.author_id`
 - `Post(id=1)` and `Post(author_id=1)`
 

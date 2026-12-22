@@ -15,6 +15,7 @@ from django.db import models
 from django.utils.functional import Promise
 
 from dj_typed_models.errors import TypedModelError
+from dj_typed_models.fields import Many
 
 _UNSET_TO = "__unset__"
 
@@ -78,7 +79,7 @@ class FieldAnnotation:
     is_nullable: bool
     # The related model, or its name if it isn't defined yet
     relation: type[models.Model] | str | None
-    # Whether it's `list[Model]`
+    # Whether it's `Many[Model]`
     is_many: bool
 
     @classmethod
@@ -92,7 +93,7 @@ class FieldAnnotation:
         members = tuple(member for member in members if member is not type(None))
 
         target = members[0] if len(members) == 1 else None
-        is_many = typing.get_origin(target) is list
+        is_many = typing.get_origin(target) is Many
 
         if is_many:
             target = typing.get_args(target)[0]
@@ -145,6 +146,11 @@ def process_annotations(
         annotation = FieldAnnotation.parse(raw_annotation)
         value = attrs.get(name)
         fail = functools.partial(_fail, model_name, name, annotation.raw)
+
+        if annotation.is_many and annotation.is_nullable:
+            fail(
+                "is a many-to-many relationship, which can be empty but not None. Remove '| None'."
+            )
 
         if isinstance(value, models.Field):
             field = value
@@ -232,14 +238,14 @@ def _create_field(
 
         if python_type is list:
             fail(
-                f"has annotation '{_get_name(annotation.raw)}', but only a list of models is "
-                f"converted automatically. To store a list as JSON, use JSON(default=list)."
+                f"has annotation '{_get_name(annotation.raw)}'. Use Many[Model] for a many-to-many "
+                f"relationship, or assign JSON(default=list) to store a list as JSON."
             )
 
     supported = ", ".join(sorted(t.__name__ for t in _TYPE_TO_FIELD))
     fail(
         f"has unsupported annotation '{_get_name(annotation.raw)}'. Assign a field, or use one of "
-        f"the supported types: {supported}, a str or int enum, a model, or a list of models."
+        f"the supported types: {supported}, a str or int enum, a model, or Many[Model]."
     )
 
 
@@ -281,7 +287,7 @@ def _check_field_matches(
         is_many = isinstance(field, models.ManyToManyField)
 
         if annotation.relation is None or annotation.is_many != is_many:
-            expected = "list[Model]" if is_many else "Model or Model | None"
+            expected = "Many[Model]" if is_many else "Model or Model | None"
             fail(
                 f"is a {field_name}, but could not infer target model from annotation "
                 f"'{_get_name(annotation.raw)}'. Expected {expected}.",

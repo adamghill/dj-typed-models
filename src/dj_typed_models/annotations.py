@@ -17,12 +17,20 @@ import typing
 from collections.abc import Callable
 
 from dj_typed_models.errors import TypedModelError
+from dj_typed_models.fields import Many
 
 _UNION_ORIGINS = (typing.Union, types.UnionType)
 
 
 class _Undefined:
     """Base class for the placeholders that stand in for undefined names. The subclass has the missing name."""
+
+    def __class_getitem__(cls, _: typing.Any) -> type["_Undefined"]:
+        return type(cls.__name__, (_UndefinedGeneric,), {})
+
+
+class _UndefinedGeneric(_Undefined):
+    """An undefined name with arguments, e.g. `Undefined[int]`, which can't be a model."""
 
 
 def get_annotations(
@@ -139,6 +147,9 @@ def _resolve(
     if _is_undefined(annotation):
         name = annotation.__name__
 
+        if issubclass(annotation, _UndefinedGeneric):
+            raise NameError(f"'{name}' is not defined.")
+
         if name == model_name:
             return typing.ForwardRef("self")
 
@@ -167,8 +178,12 @@ def _resolve(
             tuple(_resolve(arg, namespace, model_name, is_quoted=is_quoted) for arg in args)
         ]
 
-    if origin is list and args:
-        return list[_resolve(args[0], namespace, model_name, is_quoted=is_quoted)]  # type: ignore[misc]
+    if origin is typing.ClassVar:
+        # Not a field, so it doesn't matter whether the names exist
+        return annotation
+
+    if origin is Many:
+        return Many[_resolve(args[0], namespace, model_name, is_quoted=is_quoted)]
 
     for arg in args:
         # Only relationships can be lazy, so this is an error in any other generic, e.g. dict[str, Undefined]

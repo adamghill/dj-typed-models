@@ -13,6 +13,7 @@ from dj_typed_models import (
     DateTime,
     Decimal,
     ForeignKey,
+    Many,
     ManyToMany,
     OneToOne,
     TypedModel,
@@ -37,7 +38,7 @@ class Product(Named):
     category: Category = ForeignKey(on_delete=models.PROTECT, related_name="products")
     status: Status = Status.DRAFT
     price: decimal.Decimal = Decimal(max_digits=8, decimal_places=2, default=0)
-    tags: "list[Tag]" = ManyToMany(related_name="products")
+    tags: "Many[Tag]" = ManyToMany(related_name="products")
     attributes: dict[str, str] = {}
     sizes: list[int] = JSON(default=[1, 2])
     description: str | None = ""

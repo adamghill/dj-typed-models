@@ -7,7 +7,7 @@ import datetime
 import pytest
 from django.db import models
 
-from dj_typed_models import TypedModel
+from dj_typed_models import Many, TypedModel
 from dj_typed_models.errors import TypedModelError
 
 
@@ -37,7 +37,7 @@ def test_postponed_relationship_annotation():
 def test_postponed_quoted_reference_to_later_model():
     class PostponedBook(TypedModel, app_label="test_app"):
         author: "PostponedAuthor"
-        tags: list["PostponedAuthor"]
+        tags: Many["PostponedAuthor"]
 
     class PostponedAuthor(TypedModel, app_label="test_app"):
         name: str

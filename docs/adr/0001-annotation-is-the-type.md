@@ -16,7 +16,7 @@ or a helper, whose declared return type is the Python type even though it return
 - The helpers' return types aren't true, so `src` needs casts, and class attributes such as
   `Person.name` have the wrong type.
 - What Django adds by itself (`author_id`, `id` as an argument) is unknown to type checkers.
-- `list[Tag]` doesn't describe the manager that a many-to-many attribute returns.
+- A many-to-many attribute is a manager, which has no Python type. See [0004](0004-many.md).
 
 ## Alternatives considered
 - `name: Annotated[str, FieldParams(max_length=50)]`: true types, but harder to read and write.

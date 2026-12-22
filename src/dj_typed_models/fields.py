@@ -4,7 +4,7 @@ import datetime
 import decimal
 import uuid
 from collections.abc import Callable
-from typing import Any, Literal, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, cast, overload
 
 from django.db import models
 
@@ -866,6 +866,17 @@ def Choices(choices: type, **kwargs: Any) -> str:
     return cast(str, models.CharField(choices=choices, **kwargs))
 
 
+if TYPE_CHECKING:
+    from django.db.models.fields.related_descriptors import ManyRelatedManager
+
+    class Many(ManyRelatedManager[_M, Any]):  # pyright: ignore[reportGeneralTypeIssues]
+        """The type of a many-to-many relationship: Django's manager for the related models."""
+else:
+
+    class Many(Generic[_M]):
+        """The type of a many-to-many relationship: Django's manager for the related models."""
+
+
 # ---------------------------------------------------------------------------
 # Relationship helpers
 # ---------------------------------------------------------------------------
@@ -1045,7 +1056,7 @@ def ManyToMany(
     limit_choices_to: Any = None,
     db_table: str | None = None,
     **kwargs: Any,
-) -> list[_M]: ...
+) -> Many[_M]: ...
 
 
 @overload
@@ -1086,7 +1097,7 @@ def ManyToMany(
     db_table: str | None = None,
     **kwargs: Any,
 ) -> Any:
-    """ManyToManyField — target model inferred from list[Model] annotation if not given."""
+    """ManyToManyField — target model inferred from Many[Model] annotation if not given."""
 
     target = to if to is not None else "__unset__"
     kw: dict[str, Any] = {**kwargs}

@@ -5,7 +5,7 @@ import sys
 import pytest
 from django.db import models
 
-from dj_typed_models import TypedModel
+from dj_typed_models import Many, TypedModel
 from dj_typed_models.errors import TypedModelError
 
 
@@ -21,7 +21,7 @@ def test_quoted_reference_to_later_model():
 
 def test_many_to_many_reference_to_later_model():
     class EarlierPost(TypedModel, app_label="test_app"):
-        tags: list["LaterTag"]
+        tags: Many["LaterTag"]
 
     class LaterTag(TypedModel, app_label="test_app"):
         name: str
@@ -51,7 +51,7 @@ def test_unquoted_self_reference():
     class UnquotedNode(TypedModel, app_label="test_app"):
         name: str
         parent: UnquotedNode | None
-        friends: list[UnquotedNode]
+        friends: Many[UnquotedNode]
 
     assert isinstance(UnquotedNode._meta.get_field("name"), models.CharField)
     assert UnquotedNode._meta.get_field("parent").related_model is UnquotedNode
@@ -89,3 +89,14 @@ def test_reference_inside_method_ignores_local_self():
     model = Factory().create()
 
     assert model._meta.get_field("parent").related_model is model
+
+
+@pytest.mark.parametrize("annotation", ["Missing[int]", "Missing[int] | None"])
+def test_quoted_undefined_generic_raises_error(annotation):
+    """An undefined name with arguments can't be a model."""
+    with pytest.raises(TypedModelError, match="'Missing' is not defined"):
+        type(TypedModel)(
+            "UndefinedGeneric",
+            (TypedModel,),
+            {"__module__": __name__, "__annotations__": {"data": annotation}},
+        )

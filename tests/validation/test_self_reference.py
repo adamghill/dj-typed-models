@@ -1,7 +1,7 @@
 """Tests for models that refer to themselves."""
 
 from dj_typed_models import TypedModel
-from dj_typed_models.fields import ForeignKey, ManyToMany
+from dj_typed_models.fields import ForeignKey, Many, ManyToMany
 
 
 def test_quoted_self_reference():
@@ -24,7 +24,7 @@ def test_self_reference_with_explicit_target():
 
 def test_self_reference_with_inferred_many_to_many_is_symmetrical():
     class SymmetricalNode(TypedModel, app_label="test_app"):
-        friends: "list[SymmetricalNode]" = ManyToMany()
+        friends: "Many[SymmetricalNode]" = ManyToMany()
 
     field = SymmetricalNode._meta.get_field("friends")
 
@@ -34,6 +34,6 @@ def test_self_reference_with_inferred_many_to_many_is_symmetrical():
 
 def test_self_reference_respects_explicit_symmetrical():
     class AsymmetricalNode(TypedModel, app_label="test_app"):
-        following: "list[AsymmetricalNode]" = ManyToMany(symmetrical=False)
+        following: "Many[AsymmetricalNode]" = ManyToMany(symmetrical=False)
 
     assert AsymmetricalNode._meta.get_field("following").remote_field.symmetrical is False

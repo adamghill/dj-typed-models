@@ -8,3 +8,4 @@ left behind live in `AGENTS.md`.
 | 0001 | [The annotation is the type, and the value is configuration](0001-annotation-is-the-type.md) | Accepted |
 | 0002 | [Only quoted names can refer to models that are defined later](0002-quoted-names-are-lazy.md) | Accepted |
 | 0003 | [Meta options are class arguments, not a decorator](0003-class-arguments-for-meta.md) | Accepted |
+| 0004 | [Many-to-many relationships are annotated with `Many`](0004-many.md) | Accepted |
