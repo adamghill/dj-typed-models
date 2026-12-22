@@ -1,10 +1,27 @@
 # dj-typed-models
 
-## Overview
+Define Django models with Python type annotations.
 
-`dj-typed-models` provides a simple way to define Django ORM models using Python type hints. The library automatically converts type annotations into standard Django model fields at class creation time.
+> **Experimental:** this changes how Django models are normally written. The API may change before 1.0, and there are [known limitations](#known-limitations).
 
-**This is the stripped-down foundation focused on the core feature: type annotations → Django fields.**
+```python
+from dj_typed_models import Char, ForeignKey, TypedModel
+
+
+class Author(TypedModel):
+    name: str = Char(max_length=100)
+    bio: str | None = None
+
+
+class Book(TypedModel, ordering=["title"]):
+    title: str
+    author: Author = ForeignKey(related_name="books")
+    pages: int = 0
+```
+
+These are regular Django models. Migrations, the admin, forms and querysets work as usual. The difference is that editors and type checkers know that `book.title` is a `str` and `book.author` is an `Author`, without a plugin.
+
+One rule: **the annotation is the Python type, and the value is configuration.**
 
 ## Installation
 
@@ -12,280 +29,211 @@
 uv add dj-typed-models
 ```
 
-## Usage
+Python 3.11+ and Django 5.2+ are supported. There is nothing to add to `INSTALLED_APPS`.
 
-Use `TypedModel` instead of Django's `models.Model`:
+Also install [`django-stubs`](https://github.com/typeddjango/django-stubs) as a development dependency, so that type checkers understand the rest of Django, such as `Book.objects`. Its mypy plugin is optional. With it, mypy also knows `book.author_id` and checks the names in `Book.objects.filter()`.
 
-```python
-from dj_typed_models import TypedModel
+## Field types
 
-class Person(TypedModel):
-    name: str
-    age: int = 25
-    email: str | None  # Automatically sets null=True
-    
-    class Meta:
-        app_label = "myapp"
-```
-
-### Class Kwargs for Meta Options (Preferred)
-
-You can also specify Meta options directly as class kwargs for cleaner syntax:
-
-```python
-from dj_typed_models import TypedModel
-
-class Person(TypedModel, db_table="people", ordering=["name"]):
-    name: str
-    age: int = 25
-    email: str | None
-    
-    class Meta:
-        app_label = "myapp"
-```
-
-**Benefits of class kwargs:**
-- IDE autocomplete for all Meta options
-- Less boilerplate code
-- Type validation for Meta option values
-- Can be combined with inner `Meta` class (options set directly on the inner `Meta` win for conflicts)
-
-Both approaches work and can be mixed as needed.
-
-This automatically becomes equivalent to:
-
-```python
-from django.db import models
-
-class Person(models.Model):
-    name = models.CharField(max_length=255)
-    age = models.IntegerField(default=25)
-    email = models.CharField(max_length=255, null=True)
-    
-    class Meta:
-        app_label = "myapp"
-```
-
-## Supported Field Types
-
-Annotating with a Python type is enough for the common case:
-
-| Python Type | Django Field | Notes |
-|-------------|--------------|-------|
-| `str` | `CharField` | `max_length=255` by default |
+| Annotation | Django field | Notes |
+| --- | --- | --- |
+| `str` | `CharField` | `max_length=255` |
 | `int` | `IntegerField` | |
 | `float` | `FloatField` | |
 | `bool` | `BooleanField` | |
+| `decimal.Decimal` | `DecimalField` | `max_digits=10, decimal_places=2` |
+| `datetime.datetime` | `DateTimeField` | |
 | `datetime.date` | `DateField` | |
 | `datetime.time` | `TimeField` | |
-| `datetime.datetime` | `DateTimeField` | |
-| `decimal.Decimal` | `DecimalField` | `max_digits=10, decimal_places=2` |
+| `datetime.timedelta` | `DurationField` | |
 | `uuid.UUID` | `UUIDField` | |
 | `bytes` | `BinaryField` | |
-| `dict` | `JSONField` | |
-| `list` | `JSONField` | |
-| `enum.Enum` | `CharField` | Auto-extracts choices |
-| Any `Model` subclass | `ForeignKey` | `on_delete=CASCADE` by default |
+| `dict`, `dict[str, int]` | `JSONField` | |
+| `TextChoices`, or another `str` enum | `CharField` | Sets `choices`, and `max_length` to the longest value |
+| `IntegerChoices`, or another `int` enum | `IntegerField` | Sets `choices` |
+| A model | `ForeignKey` | `on_delete=CASCADE` |
 | `list[Model]` | `ManyToManyField` | |
 
-## Nullable Fields
+Any other annotation raises an error. A `ClassVar` is ignored.
 
-Using `T | None` automatically sets `null=True` on the Django field:
+Lists that aren't relationships need the `JSON` helper: `sizes: list[int] = JSON(default=list)`.
 
-```python
-class Person(TypedModel):
-    name: str | None  # null=True
-    age: int | None   # null=True
-```
+### Nullable fields
 
-## Default Values
-
-Standard Python default assignments work automatically:
+`| None` sets `null=True`:
 
 ```python
 class Person(TypedModel):
     name: str
-    age: int = 25        # Sets default=25 on the IntegerField
-    active: bool = True  # Sets default=True on the BooleanField
+    age: int | None = None
 ```
 
-Mutable defaults such as `metadata: dict = {}` are copied for each instance.
+Type checkers treat a field without a value as a required argument, so add `= None` to be able to leave it out of `Person(name="Ada")`.
 
-## Field Helpers
-
-For additional field configuration, import helpers from `dj_typed_models`. The annotation remains the Python type; the helper on the value side carries configuration:
-
-```python
-from dj_typed_models import TypedModel, Char, Integer, Decimal, UUID, ForeignKey, ManyToMany, OneToOne
-import uuid
-
-class Article(TypedModel):
-    title: str = Char(max_length=100)
-    score: float = Decimal(max_digits=5, decimal_places=2)
-    uid: uuid.UUID = UUID(primary_key=True, default=uuid.uuid4)
-
-    class Meta:
-        app_label = "myapp"
-```
-
-### Available scalar helpers
-
-`Char`, `Text`, `Integer`, `BigInteger`, `SmallInteger`, `PositiveInteger`, `PositiveSmallInteger`, `PositiveBigInteger`, `Float`, `Decimal`, `Boolean`, `Email`, `URL`, `Slug`, `IPAddress`, `DateTime`, `Date`, `Time`, `Duration`, `UUID`, `JSON`, `Binary`
-
-### Relationship helpers
-
-Annotate with the related model type; use the helper on the value side for options:
-
-```python
-from dj_typed_models import TypedModel, ForeignKey, OneToOne, ManyToMany
-from django.db import models
-
-class Post(TypedModel):
-    # Auto-inferred ForeignKey (CASCADE by default)
-    author: Author
-
-    # With explicit options
-    category: Category = ForeignKey(on_delete=models.PROTECT, related_name="posts")
-
-    # Nullable FK — null=True inferred from | None
-    editor: Editor | None = ForeignKey(on_delete=models.SET_NULL)
-
-    # ManyToMany — auto-inferred from list[Model]
-    tags: list[Tag]
-
-    # ManyToMany with options
-    labels: list[Label] = ManyToMany(related_name="posts")
-
-    # OneToOne
-    profile: Profile = OneToOne(on_delete=models.CASCADE)
-
-    class Meta:
-        app_label = "myapp"
-```
-
-## Escape Hatch
-
-For any case not covered by the helpers, assign a raw Django field directly:
+### Default values
 
 ```python
 class Person(TypedModel):
-    email: str = models.EmailField(unique=True, db_index=True)
-
-    class Meta:
-        app_label = "myapp"
+    name: str = "Unknown"
+    active: bool = True
+    nickname: str = ""  # Also sets `blank=True`
+    settings: dict = {}  # Copied for each instance
 ```
 
-## Validation & Error Handling
+### Help text
 
-`dj-typed-models` includes comprehensive validation that catches common mistakes during model definition and provides clear, actionable error messages.
-
-### Built-in Validation Features
-
-#### 1. Annotation/Helper Compatibility
-Ensures field helpers match their type annotations:
+A string after a field is its `help_text`:
 
 ```python
-# ❌ This will raise TypedModelError
-class BadModel(TypedModel):
-    name: int = Char(max_length=50)  # Char helper but int annotation
+class Person(TypedModel):
+    name: str
+    """The name to show on the profile page."""
 ```
 
-#### 2. Relationship Field Validation
-Validates relationship fields have proper Model annotations:
+## Field helpers
+
+Use a helper to configure a field. It takes the same options as the Django field:
 
 ```python
-# ❌ This will raise TypedModelError
-class BadModel(TypedModel):
-    author: str = ForeignKey(on_delete=models.CASCADE)  # Must be Model type
+import decimal
+import uuid
+
+from dj_typed_models import UUID, Char, Decimal, TypedModel
+
+
+class Product(TypedModel):
+    id: uuid.UUID = UUID(primary_key=True, default=uuid.uuid4)
+    name: str = Char(max_length=100, unique=True)
+    price: decimal.Decimal = Decimal(max_digits=8, decimal_places=2)
 ```
 
-#### 3. Missing Annotation Detection
-Catches Django fields without type annotations:
+The helpers are `BigInteger`, `Binary`, `Boolean`, `Char`, `Choices`, `Date`, `DateTime`, `Decimal`, `Duration`, `Email`, `Float`, `Integer`, `IPAddress`, `JSON`, `PositiveBigInteger`, `PositiveInteger`, `PositiveSmallInteger`, `Slug`, `SmallInteger`, `Text`, `Time`, `URL` and `UUID`.
+
+For anything else, assign a Django field:
 
 ```python
-# ❌ This will raise TypedModelError
-class BadModel(TypedModel):
-    name = Char(max_length=50)  # Missing type annotation
+from django.db import models
+
+
+class Person(TypedModel):
+    photo: str = models.FilePathField(path="/photos")
 ```
 
-#### 4. Default Value Validation
-Ensures default values match their field annotations:
+## Relationships
+
+`ForeignKey`, `OneToOne` and `ManyToMany` get the related model from the annotation:
 
 ```python
-# ❌ This will raise TypedModelError
-class BadModel(TypedModel):
-    name: str = Char(max_length=50, default=123)  # int default for str field
+from django.db import models
+
+from dj_typed_models import ForeignKey, ManyToMany, OneToOne, TypedModel
+
+
+class Author(TypedModel):
+    name: str
+
+
+class Tag(TypedModel):
+    name: str
+
+
+class Post(TypedModel):
+    author: Author  # A ForeignKey with on_delete=CASCADE
+    editor: Author | None = ForeignKey(on_delete=models.SET_NULL, related_name="edited_posts")
+    tags: list[Tag] = ManyToMany(related_name="posts")
+
+
+class Draft(TypedModel):
+    post: Post = OneToOne()
 ```
 
-#### 5. Forward References
-Models can refer to themselves, to models defined later, or to models in other apps:
+### Models that are defined later
+
+Use quotes to refer to the model itself, to a model that is defined later, or to a model in another app:
 
 ```python
-class BookModel(TypedModel):
-    sequel: "BookModel | None"
-    author: "AuthorModel" = ForeignKey(on_delete=models.PROTECT)  # Defined later in the same app
+class Page(TypedModel):
+    parent: "Page | None" = ForeignKey(related_name="children")
+    site: "Site"
     owner: "auth.User"
+
+
+class Site(TypedModel):
+    name: str
 ```
 
-Quotes mean "this model is defined later". If it never gets defined, `manage.py check` reports it as `fields.E300`.
-Put them around the whole annotation: `"AuthorModel | None"`, not `"AuthorModel" | None`.
+Put the quotes around the whole annotation: `"Page | None"`, not `"Page" | None`.
 
-An undefined name without quotes raises an error immediately, so typos are caught:
-
-```python
-# ❌ This will raise TypedModelError on Python 3.14+ or with `from __future__ import annotations`
-#    (otherwise Python raises its own NameError)
-class BadModel(TypedModel):
-    name: strr
-```
-
-In those same cases, a model can refer to itself without quotes.
+If a quoted model never gets defined, `manage.py check` reports it as `fields.E300`. An undefined name without quotes raises an error immediately, because it's probably a typo. The exception is a model's own name, which doesn't need quotes on Python 3.14+ or with `from __future__ import annotations`.
 
 Ruff's `UP037` rule removes quotes that it considers unnecessary. Turn it off for your models if it removes these.
 
-#### 6. Unknown Type Validation
-Unknown or unsupported type annotations always raise clear errors:
+## Meta options
+
+Set them as class arguments, in a `Meta` class, or both:
 
 ```python
-# ❌ This will raise TypedModelError
-class BadModel(TypedModel):
-    custom_field: MyCustomType  # Unknown type
+class Person(TypedModel, db_table="people", ordering=["name"]):
+    name: str
+
+    class Meta:
+        verbose_name_plural = "people"
 ```
 
-**Error message:**
+An option in the model's own `Meta` wins over the same class argument. As in Django, a model without a `Meta` inherits the one from its abstract parent.
+
+## Errors
+
+Mistakes raise `TypedModelError` when the class is created. Each of these is an error:
+
+```python
+class Wrong(TypedModel):
+    name: int = Char()  # The annotation doesn't match the helper
 ```
-Cannot determine Django field type for annotation 'MyCustomType'. 
-Add explicit field assignment or use a supported type. 
-Supported types include: str, int, float, bool, datetime, date, time, 
-decimal.Decimal, uuid.UUID, bytes, dict, list, and Django Model classes.
+
+```python
+class Wrong(TypedModel):
+    name = Char()  # There is no annotation
 ```
 
-### TypedModelError
+```python
+class Wrong(TypedModel):
+    age: int = "old"  # The default doesn't match the annotation
+```
 
-All validation errors raise `TypedModelError` with detailed context including:
-- Model name and field name
-- Expected vs actual types
-- Specific guidance for resolution
+```python
+class Wrong(TypedModel):
+    name: str | None = Char(null=False)  # The options contradict the annotation
+```
 
-## Language Server Support
+```python
+class Wrong(TypedModel):
+    location: complex  # There is no field for this type
+```
 
-The library uses `typing.dataclass_transform` (PEP 681) to provide excellent IDE support:
+The error has `model_name`, `field_name`, `annotation` and `value` attributes.
 
-- **pyright** (VS Code, Neovim)
-- **ty** / **basedpyright**
-- **mypy**
+## Type checkers
 
-This enables proper constructor autocompletion and type checking.
+The test suite runs [ty](https://docs.astral.sh/ty/), [pyright](https://microsoft.github.io/pyright/) and [mypy](https://mypy-lang.org/) on example models. All three check attributes, constructor arguments, helper options, and that a helper matches its annotation. Only ty checks the values of Meta options.
 
-## Philosophy
+### Known limitations
 
-One rule: **the annotation is always the Python type, the value (if present) is always configuration.**
+These work when they run, but type checkers report them as errors:
 
-- `name: str` — zero config
-- `name: str = Char(max_length=50)` — with config
-- `author: Author` — auto FK
-- `author: Author = ForeignKey(on_delete=PROTECT)` — FK with options
+- `post.tags.add(tag)` and `post.tags.all()`, because `tags` is annotated as a `list`
+- `post.author_id`
+- `Post(id=1)` and `Post(author_id=1)`
+
+Type checkers also expect every field without a value as a constructor argument, although Django doesn't.
+
+## Development
+
+```bash
+just sync   # Set up .venv and the git hooks
+just check  # Lint, type-check and test
+```
 
 ## License
 
-MIT License.
+[MIT](LICENSE)

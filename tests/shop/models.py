@@ -1,0 +1,53 @@
+"""An app that uses the library the way a project would."""
+
+import datetime
+import decimal
+import uuid
+
+from django.db import models
+
+from dj_typed_models import (
+    JSON,
+    UUID,
+    Char,
+    DateTime,
+    Decimal,
+    ForeignKey,
+    ManyToMany,
+    OneToOne,
+    TypedModel,
+)
+
+
+class Status(models.TextChoices):
+    DRAFT = "draft"
+    LIVE = "live"
+
+
+class Named(TypedModel, abstract=True, ordering=["name"]):
+    name: str = Char(max_length=100)
+    """Shown to customers."""
+
+
+class Category(Named):
+    parent: "Category | None" = ForeignKey(related_name="children")
+
+
+class Product(Named):
+    category: Category = ForeignKey(on_delete=models.PROTECT, related_name="products")
+    status: Status = Status.DRAFT
+    price: decimal.Decimal = Decimal(max_digits=8, decimal_places=2, default=0)
+    tags: "list[Tag]" = ManyToMany(related_name="products")
+    attributes: dict[str, str] = {}
+    sizes: list[int] = JSON(default=[1, 2])
+    description: str | None = ""
+    created: datetime.datetime = DateTime(auto_now_add=True)
+
+
+class Tag(Named, db_table="shop_labels"):
+    pass
+
+
+class Barcode(TypedModel):
+    id: uuid.UUID = UUID(primary_key=True, default=uuid.uuid4)
+    product: Product = OneToOne(related_name="barcode")
