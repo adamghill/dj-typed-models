@@ -169,7 +169,7 @@ class TypedModel(models.Model, metaclass=TypedModelBase):
 
 
 # Models shouldn't inherit a Meta that only makes this class abstract, because it ends up in migrations
-del TypedModel.Meta
+del typing.cast(typing.Any, TypedModel).Meta
 
 # Simple alias for convenience
 Model = TypedModel

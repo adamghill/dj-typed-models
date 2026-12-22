@@ -45,10 +45,10 @@ def _field(
     field = field_class(**cleaned)
 
     if blank_explicitly_set:
-        field._blank_explicitly_set = True  # type: ignore[attr-defined]
+        cast(Any, field)._blank_explicitly_set = True
 
     if null_explicitly_set:
-        field._null_explicitly_set = True  # type: ignore[attr-defined]
+        cast(Any, field)._null_explicitly_set = True
 
     return field
 
@@ -863,7 +863,7 @@ def Binary(
 def Choices(choices: type, **kwargs: Any) -> str:
     """CharField with choices — pass an Enum class as the first argument."""
 
-    return cast(str, models.CharField(choices=choices, **kwargs))
+    return cast(str, _field(models.CharField, choices=choices, **kwargs))
 
 
 if TYPE_CHECKING:
@@ -960,7 +960,7 @@ def ForeignKey(
     field = models.ForeignKey(target, **kw)
 
     if "null" in kwargs:
-        field._null_explicitly_set = True  # type: ignore[attr-defined]
+        cast(Any, field)._null_explicitly_set = True
 
     return field
 
@@ -1040,7 +1040,7 @@ def OneToOne(
     field = models.OneToOneField(target, **kw)
 
     if "null" in kwargs:
-        field._null_explicitly_set = True  # type: ignore[attr-defined]
+        cast(Any, field)._null_explicitly_set = True
 
     return field
 
@@ -1123,6 +1123,6 @@ def ManyToMany(
     field = models.ManyToManyField(target, **kw)
 
     if "symmetrical" in kwargs:
-        field._symmetrical_explicitly_set = True  # type: ignore[attr-defined]
+        cast(Any, field)._symmetrical_explicitly_set = True
 
     return field
