@@ -143,8 +143,6 @@ def test_reveal_types():
     assert model.active is True
     assert model.price == decimal.Decimal("19.99")
 
-    return model
-
 
 def test_literal_types():
     """Test that Literal types work correctly for enum-like kwargs."""
@@ -175,6 +173,6 @@ def test_callable_defaults():
 
 if __name__ == "__main__":
     # Run the tests
-    model = test_reveal_types()
+    test_reveal_types()
     test_literal_types()
     test_callable_defaults()

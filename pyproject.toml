@@ -88,6 +88,8 @@ ignore = [
 "tests/**" = ["E402", "S", "T20", "BLE001", "PLW", "PERF", "RUF001"]
 # Names that are undefined, or quoted, on purpose
 "tests/validation/**" = ["F722", "F821", "UP037"]
+# Expressions that are only there for type checkers
+"tests/integration/examples/**" = ["B018"]
 
 [tool.ty.src]
 # Package code only: tests lean on Django's dynamic attributes, which ty can't see.

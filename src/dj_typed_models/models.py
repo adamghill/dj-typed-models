@@ -142,6 +142,10 @@ class TypedModelBase(DjangoModelBase):
 class TypedModel(models.Model, metaclass=TypedModelBase):
     """Base class for Django models with type annotations."""
 
+    if typing.TYPE_CHECKING:
+        # Django adds this unless a model has its own primary key. `Any` lets a model redeclare it.
+        id: typing.Any
+
     def __init_subclass__(
         cls,
         *,
