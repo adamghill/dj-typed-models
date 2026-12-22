@@ -31,18 +31,23 @@ _NOT_PROVIDED = NotProvided()
 
 def _field(field_class: type[models.Field], *, null: bool | NotProvided = _NOT_PROVIDED, **kwargs: Any) -> models.Field:
     """Build a Django field, stripping NOT_PROVIDED defaults."""
+
     blank_explicitly_set = kwargs.get("blank") is not _NOT_PROVIDED and "blank" in kwargs
     null_explicitly_set = null is not _NOT_PROVIDED
     cleaned = {k: v for k, v in kwargs.items() if v is not _NOTSET and v is not _NOT_PROVIDED}
+
     if null is True:
         cleaned.setdefault("null", True)
     elif null is False:
         cleaned["null"] = False
     field = field_class(**cleaned)
+
     if blank_explicitly_set:
         field._blank_explicitly_set = True  # type: ignore[attr-defined]
+
     if null_explicitly_set:
         field._null_explicitly_set = True  # type: ignore[attr-defined]
+
     return field
 
 
@@ -67,6 +72,7 @@ def Char(
     **kwargs: Any,
 ) -> str:
     """CharField — short strings, max_length=255 by default."""
+
     return cast(
         str,
         _field(
@@ -102,6 +108,7 @@ def Text(
     **kwargs: Any,
 ) -> str:
     """TextField — large text."""
+
     return cast(
         str,
         _field(
@@ -136,6 +143,7 @@ def Integer(
     **kwargs: Any,
 ) -> int:
     """IntegerField."""
+
     return cast(
         int,
         _field(
@@ -170,6 +178,7 @@ def BigInteger(
     **kwargs: Any,
 ) -> int:
     """BigIntegerField."""
+
     return cast(
         int,
         _field(
@@ -204,6 +213,7 @@ def SmallInteger(
     **kwargs: Any,
 ) -> int:
     """SmallIntegerField."""
+
     return cast(
         int,
         _field(
@@ -238,6 +248,7 @@ def PositiveInteger(
     **kwargs: Any,
 ) -> int:
     """PositiveIntegerField."""
+
     return cast(
         int,
         _field(
@@ -272,6 +283,7 @@ def PositiveSmallInteger(
     **kwargs: Any,
 ) -> int:
     """PositiveSmallIntegerField."""
+
     return cast(
         int,
         _field(
@@ -306,6 +318,7 @@ def PositiveBigInteger(
     **kwargs: Any,
 ) -> int:
     """PositiveBigIntegerField."""
+
     return cast(
         int,
         _field(
@@ -340,6 +353,7 @@ def Float(
     **kwargs: Any,
 ) -> float:
     """FloatField."""
+
     return cast(
         float,
         _field(
@@ -376,6 +390,7 @@ def Decimal(
     **kwargs: Any,
 ) -> decimal.Decimal:
     """DecimalField, max_digits=10 and decimal_places=2 by default."""
+
     return cast(
         decimal.Decimal,
         _field(
@@ -412,6 +427,7 @@ def Boolean(
     **kwargs: Any,
 ) -> bool:
     """BooleanField."""
+
     return cast(
         bool,
         _field(
@@ -447,6 +463,7 @@ def Email(
     **kwargs: Any,
 ) -> str:
     """EmailField."""
+
     return cast(
         str,
         _field(
@@ -483,6 +500,7 @@ def URL(
     **kwargs: Any,
 ) -> str:
     """URLField."""
+
     return cast(
         str,
         _field(
@@ -519,6 +537,7 @@ def Slug(
     **kwargs: Any,
 ) -> str:
     """SlugField."""
+
     return cast(
         str,
         _field(
@@ -556,6 +575,7 @@ def IPAddress(
     **kwargs: Any,
 ) -> str:
     """GenericIPAddressField."""
+
     return cast(
         str,
         _field(
@@ -594,6 +614,7 @@ def DateTime(
     **kwargs: Any,
 ) -> datetime.datetime:
     """DateTimeField."""
+
     return cast(
         datetime.datetime,
         _field(
@@ -632,6 +653,7 @@ def Date(
     **kwargs: Any,
 ) -> datetime.date:
     """DateField."""
+
     return cast(
         datetime.date,
         _field(
@@ -670,6 +692,7 @@ def Time(
     **kwargs: Any,
 ) -> datetime.time:
     """TimeField."""
+
     return cast(
         datetime.time,
         _field(
@@ -706,6 +729,7 @@ def Duration(
     **kwargs: Any,
 ) -> datetime.timedelta:
     """DurationField."""
+
     return cast(
         datetime.timedelta,
         _field(
@@ -740,6 +764,7 @@ def UUID(
     **kwargs: Any,
 ) -> uuid.UUID:
     """UUIDField."""
+
     return cast(
         uuid.UUID,
         _field(
@@ -776,6 +801,7 @@ def JSON(
     **kwargs: Any,
 ) -> dict:  # type: ignore[type-arg]
     """JSONField."""
+
     return cast(
         dict,
         _field(  # type: ignore[type-arg]
@@ -812,6 +838,7 @@ def Binary(
     **kwargs: Any,
 ) -> bytes:
     """BinaryField."""
+
     return cast(
         bytes,
         _field(
@@ -833,6 +860,7 @@ def Binary(
 
 def Choices(choices: type, **kwargs: Any) -> str:  # type: ignore[return]
     """CharField with choices — pass an Enum class as the first argument."""
+
     return cast(str, models.CharField(choices=choices, **kwargs))  # type: ignore[return-value]
 
 
@@ -897,18 +925,25 @@ def ForeignKey(
     **kwargs: Any,
 ) -> Any:
     """ForeignKey — on_delete defaults to CASCADE. Target model inferred from annotation if not given."""
+
     target = to if to is not None else "__unset__"
     kw: dict[str, Any] = {"on_delete": on_delete, **kwargs}
+
     if related_name is not None:
         kw["related_name"] = related_name
+
     if related_query_name is not None:
         kw["related_query_name"] = related_query_name
+
     if to_field is not None:
         kw["to_field"] = to_field
+
     if not db_constraint:
         kw["db_constraint"] = db_constraint
+
     if limit_choices_to is not None:
         kw["limit_choices_to"] = limit_choices_to
+
     return models.ForeignKey(target, **kw)
 
 
@@ -965,18 +1000,25 @@ def OneToOne(
     **kwargs: Any,
 ) -> Any:
     """OneToOneField — on_delete defaults to CASCADE. Target model inferred from annotation if not given."""
+
     target = to if to is not None else "__unset__"
     kw: dict[str, Any] = {"on_delete": on_delete, **kwargs}
+
     if related_name is not None:
         kw["related_name"] = related_name
+
     if related_query_name is not None:
         kw["related_query_name"] = related_query_name
+
     if to_field is not None:
         kw["to_field"] = to_field
+
     if not db_constraint:
         kw["db_constraint"] = db_constraint
+
     if limit_choices_to is not None:
         kw["limit_choices_to"] = limit_choices_to
+
     return models.OneToOneField(target, **kw)
 
 
@@ -1033,18 +1075,26 @@ def ManyToMany(
     **kwargs: Any,
 ) -> Any:
     """ManyToManyField — target model inferred from list[Model] annotation if not given."""
+
     target = to if to is not None else "__unset__"
     kw: dict[str, Any] = {**kwargs}
+
     if through is not None:
         kw["through"] = through
+
     if through_fields is not None:
         kw["through_fields"] = through_fields
+
     if related_name is not None:
         kw["related_name"] = related_name
+
     if related_query_name is not None:
         kw["related_query_name"] = related_query_name
+
     if limit_choices_to is not None:
         kw["limit_choices_to"] = limit_choices_to
+
     if db_table is not None:
         kw["db_table"] = db_table
+
     return models.ManyToManyField(target, **kw)

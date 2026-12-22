@@ -16,8 +16,8 @@ def test_single_meta_option_as_kwarg():
         class Meta:
             app_label = "test_app"
 
-    assert SingleKwargPerson._meta.db_table == "people"
     assert SingleKwargPerson._meta.app_label == "test_app"
+    assert SingleKwargPerson._meta.db_table == "people"
 
 
 def test_multiple_meta_options_as_kwargs():
@@ -37,6 +37,7 @@ def test_multiple_meta_options_as_kwargs():
         class Meta:
             app_label = "test_app"
 
+    assert MultipleKwargArticle._meta.app_label == "test_app"
     assert MultipleKwargArticle._meta.db_table == "articles"
     assert MultipleKwargArticle._meta.ordering == ["-published_date"]
     assert MultipleKwargArticle._meta.verbose_name == "Article"
@@ -60,6 +61,7 @@ def test_complex_meta_options():
         class Meta:
             app_label = "test_app"
 
+    assert ComplexMetaProduct._meta.app_label == "test_app"
     assert ComplexMetaProduct._meta.db_table == "products"
     assert ComplexMetaProduct._meta.ordering == ["name"]
     assert len(ComplexMetaProduct._meta.indexes) == 1

@@ -45,6 +45,24 @@ def test_one_to_one_with_sentinel_and_on_delete():
     assert field.remote_field.on_delete is models.CASCADE
 
 
+def test_one_to_one_with_sentinel():
+    class O2OProfile2(TypedModel):
+        bio: str
+
+        class Meta:
+            app_label = "test_app"
+
+    class O2OUser2(TypedModel):
+        profile: O2OProfile2 = OneToOne()
+
+        class Meta:
+            app_label = "test_app"
+
+    field = O2OUser2._meta.get_field("profile")
+    assert isinstance(field, models.OneToOneField)
+    assert field.remote_field.on_delete is models.CASCADE
+
+
 def test_one_to_one_with_nullable():
     class O2OAddress(TypedModel):
         street: str
