@@ -1,13 +1,15 @@
 import ast
-import inspect
+import functools
 import logging
 import sys
 import textwrap
+import types
 import typing
 
 from django.db import models
 from django.db.models.base import ModelBase as DjangoModelBase
 
+from dj_typed_models.annotations import get_annotations
 from dj_typed_models.errors import TypedModelError
 from dj_typed_models.utils import (
     convert_unannotated_fields,
@@ -16,44 +18,57 @@ from dj_typed_models.utils import (
 )
 
 
-def _extract_field_docstrings(attrs: dict[str, typing.Any]) -> None:
-    """Extract docstrings after field annotations and store them as __<field>_docstring__."""
+@functools.lru_cache(maxsize=32)
+def _get_class_nodes(source_file: str) -> dict[str, list[ast.ClassDef]]:
+    """Get the class definitions in a file, grouped by qualified name."""
+
+    with open(source_file, encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+
+    nodes: dict[str, list[ast.ClassDef]] = {}
+
+    def collect(parent: ast.AST, prefix: str) -> None:
+        for child in ast.iter_child_nodes(parent):
+            if isinstance(child, ast.ClassDef):
+                nodes.setdefault(f"{prefix}{child.name}", []).append(child)
+                collect(child, f"{prefix}{child.name}.")
+            elif isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+                collect(child, f"{prefix}{child.name}.<locals>.")
+            else:
+                collect(child, prefix)
+
+    collect(tree, "")
+
+    return nodes
+
+
+def _extract_field_docstrings(attrs: dict[str, typing.Any], frame: types.FrameType | None = None) -> None:
+    """Extract docstrings after field annotations and store them as __<field>_docstring__.
+
+    `frame` is the frame that is executing the class statement.
+    """
+
+    if frame is None or not frame.f_code.co_filename.endswith(".py"):
+        return
+
     try:
-        # Get the calling frame to extract source code
-        frame = sys._getframe(2)
-        module = inspect.getmodule(frame)
-        if not module or not hasattr(module, "__file__"):
-            return
+        nodes = _get_class_nodes(frame.f_code.co_filename).get(attrs.get("__qualname__", ""), [])
 
-        source_file = module.__file__
-        if not source_file.endswith(".py"):
-            return
+        # The same name can be defined more than once, so use the definition that is being executed
+        for node in nodes:
+            first_line = min([node.lineno, *(decorator.lineno for decorator in node.decorator_list)])
 
-        # Read and parse the source file
-        with open(source_file, encoding="utf-8") as f:
-            source = f.read()
-
-        tree = ast.parse(source)
-
-        # Find the class definition matching our model
-        class_name = attrs.get("__qualname__", "").split(".")[-1]
-        if not class_name:
-            return
-
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef) and node.name == class_name:
+            if first_line <= frame.f_lineno <= (node.end_lineno or node.lineno):
                 _extract_docstrings_from_class_body(node, attrs)
                 break
 
     except Exception as e:
-        # Log docstring extraction failures for debugging
-        # This is expected for dynamically generated classes
-        logger = logging.getLogger(__name__)
-        logger.debug(f"Docstring extraction failed: {e}")
+        logging.getLogger(__name__).debug(f"Docstring extraction failed: {e}")
 
 
 def _extract_docstrings_from_class_body(class_node: ast.ClassDef, attrs: dict[str, typing.Any]) -> None:
     """Extract docstrings from a class body and populate attrs with __<field>_docstring__ entries."""
+
     statements = class_node.body
 
     for i, stmt in enumerate(statements):
@@ -63,6 +78,7 @@ def _extract_docstrings_from_class_body(class_node: ast.ClassDef, attrs: dict[st
             # Look at the next statement for a docstring
             if i + 1 < len(statements):
                 next_stmt = statements[i + 1]
+
                 if isinstance(next_stmt, ast.Expr) and isinstance(next_stmt.value, ast.Constant):
                     if isinstance(next_stmt.value.value, str):
                         docstring = textwrap.dedent(next_stmt.value.value).strip()
@@ -77,15 +93,13 @@ class TypedModelBase(DjangoModelBase):
         if name == "Model" and attrs.get("__module__") == "dj_typed_models.models":
             return super().__new__(cls, name, bases, attrs, **kwargs)
 
-        annotations = attrs.get("__annotations__", {})
+        # The frame that is executing the class statement, unless a subclassed metaclass is in between
+        frame = sys._getframe(1)
 
-        # Handle Python 3.14+ deferred annotations (PEP 649)
-        if not annotations and "__annotate_func__" in attrs:
-            try:
-                # format 1 (VALUE) returns the evaluated annotations
-                annotations = attrs["__annotate_func__"](1)
-            except Exception:  # noqa: S110
-                pass
+        if frame.f_globals.get("__name__") != attrs.get("__module__"):
+            frame = None
+
+        annotations = get_annotations(attrs, model_name=name, frame=frame)
 
         # Phase 1.4: Check for Django fields without type annotations
         for field_name, value in attrs.items():
@@ -101,7 +115,7 @@ class TypedModelBase(DjangoModelBase):
                 )
 
         # Extract docstrings from field annotations (Phase 6.1)
-        _extract_field_docstrings(attrs)
+        _extract_field_docstrings(attrs, frame)
 
         # Convert unannotated field assignments to annotations
         convert_unannotated_fields(attrs, annotations)
@@ -110,7 +124,7 @@ class TypedModelBase(DjangoModelBase):
         process_annotations(attrs, annotations, model_name=name)
 
         # Handle Meta class and app_label
-        inject_meta_options(attrs, kwargs)
+        inject_meta_options(attrs, kwargs, bases)
 
         return super().__new__(cls, name, bases, attrs, **kwargs)
 

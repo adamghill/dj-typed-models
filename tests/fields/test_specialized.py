@@ -29,7 +29,7 @@ def test_json_field_with_dict_default():
             app_label = "test_app"
 
     field = JSONDictDefaultModel._meta.get_field("metadata")
-    assert field.default == {"key": "value"}
+    assert field.get_default() == {"key": "value"}
 
 
 def test_json_field_with_list_default():
@@ -40,7 +40,7 @@ def test_json_field_with_list_default():
             app_label = "test_app"
 
     field = JSONListDefaultModel._meta.get_field("tags")
-    assert field.default == ["tag1", "tag2"]
+    assert field.get_default() == ["tag1", "tag2"]
 
 
 def test_binary_field_creates_binaryfield():

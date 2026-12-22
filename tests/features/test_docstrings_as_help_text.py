@@ -102,3 +102,41 @@ def test_docstring_extraction_silently_fails():
     _extract_field_docstrings(attrs)
 
     assert "__name_docstring__" not in attrs
+
+
+def test_docstring_with_duplicate_class_names():
+    """Classes with the same name each use their own docstrings."""
+
+    def define_first():
+        class DuplicateNameModel(TypedModel, app_label="first_app"):
+            name: str
+            """First."""
+
+        return DuplicateNameModel
+
+    def define_second():
+        class DuplicateNameModel(TypedModel, app_label="second_app"):
+            name: str
+            """Second."""
+
+        return DuplicateNameModel
+
+    assert define_first()._meta.get_field("name").help_text == "First."
+    assert define_second()._meta.get_field("name").help_text == "Second."
+
+
+def test_docstring_with_redefined_class():
+    """A redefined class uses the docstring from the definition being executed."""
+
+    class RedefinedModel(TypedModel, app_label="first_app"):
+        name: str
+        """First."""
+
+    first = RedefinedModel
+
+    class RedefinedModel(TypedModel, app_label="second_app"):
+        name: str
+        """Second."""
+
+    assert first._meta.get_field("name").help_text == "First."
+    assert RedefinedModel._meta.get_field("name").help_text == "Second."

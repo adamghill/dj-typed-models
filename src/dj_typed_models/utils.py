@@ -1,14 +1,14 @@
+import copy
 import datetime
-import inspect
-import logging
+import functools
 import types
 import typing
 from decimal import Decimal
 from enum import Enum
-from typing import get_args
 from uuid import UUID
 
 from django.db import models
+from django.utils.functional import Promise
 
 from dj_typed_models.errors import TypedModelError
 
@@ -39,13 +39,22 @@ _FIELD_TO_PYTYPES: dict[type[models.Field], tuple[type, ...]] = {
     models.BinaryField: (bytes,),
     models.JSONField: (
         dict,
-        list,  # TODO: JSONField can be used for lists, if it explicitly uses JSON
+        list,  # TODO: JSONField can be used for lists, if it is explicitly set
     ),
+}
+
+
+# Other types that are safe to use as a default for an annotation
+_COMPATIBLE_DEFAULTS: dict[type, tuple[type, ...]] = {
+    str: (Promise,),
+    float: (int,),
+    Decimal: (int, float),
 }
 
 
 def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> models.Field:
     """Maps Python type hints to Django model fields."""
+
     # Handle Optional[T] or T | None
     origin = typing.get_origin(annotation)
     args = typing.get_args(annotation)
@@ -79,6 +88,12 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
         # It's up to the user to configure null/blank on the instance itself.
         return annotation
 
+    # A model that isn't defined yet
+    if isinstance(annotation, typing.ForwardRef):
+        return models.ForeignKey(annotation.__forward_arg__, on_delete=models.CASCADE, **field_kwargs)
+    elif origin is list and args and isinstance(args[0], typing.ForwardRef):
+        return models.ManyToManyField(args[0].__forward_arg__)
+
     # Check if this is a known type we can handle
     known_types = {
         str,
@@ -97,13 +112,12 @@ def get_django_field(annotation: typing.Any, **field_kwargs: typing.Any) -> mode
 
     # Unwrap Optional/Union to get the actual type
     actual_type = annotation
+
     if origin in (typing.Union, getattr(types, "UnionType", None)):
         none_types = (type(None), getattr(types, "NoneType", type(None)))
         remaining = [arg for arg in args if arg not in none_types]
         if remaining:
             actual_type = remaining[0]
-
-    # print("actual_type", actual_type, issubclass(actual_type, models.Model))
 
     # Check if the type is known
     if isinstance(actual_type, type) and actual_type not in known_types:
@@ -192,12 +206,12 @@ def _validate_field_annotation_match(
     field_name: str,
 ) -> None:
     """Validate that a Django field matches its type annotation."""
+
     # Validate relationship fields have Model annotations
     if isinstance(field, models.ForeignKey | models.OneToOneField | models.ManyToManyField):
         # First check if we have an __unset__ target that needs resolution
         if getattr(field.remote_field, "model", None) == _UNSET_TO:
             target = _extract_relation_target(annotation)
-            print("hello", target)
             if target is None:
                 # Could not resolve target from annotation
                 field_type_name = type(field).__name__
@@ -258,6 +272,7 @@ def _validate_field_annotation_match(
 
     # Get expected types for this field class
     expected_types = _FIELD_TO_PYTYPES.get(type(field))
+
     if not expected_types:
         return  # Unknown field type, skip validation
 
@@ -267,6 +282,7 @@ def _validate_field_annotation_match(
     none_types = (type(None), getattr(types, "NoneType", type(None)))
 
     actual_type = annotation
+
     if origin in (typing.Union, getattr(types, "UnionType", None)):
         # Remove None from Union to get the actual type
         remaining = [arg for arg in args if arg not in none_types]
@@ -278,7 +294,7 @@ def _validate_field_annotation_match(
         # Always raise an error for type mismatches
         expected_names = " or ".join(t.__name__ for t in expected_types)
         raise TypedModelError(
-            f"Field '{model_name}.{field_name}' annotation '{actual_type.__name__}' "
+            f"Field '{model_name}.{field_name}' annotation '{getattr(actual_type, '__name__', actual_type)}' "
             f"is incompatible with field type '{type(field).__name__}'. "
             f"Expected one of: {expected_names}",
             model_name=model_name,
@@ -295,7 +311,16 @@ def _validate_default_value(
     field_name: str,
 ) -> None:
     """Validate that default value matches the field annotation."""
+
     default_value = field.default
+
+    # Relationship defaults are primary keys, and Django field annotations don't have a Python type
+    if (
+        field.is_relation
+        or isinstance(annotation, models.Field)
+        or (isinstance(annotation, type) and issubclass(annotation, models.Field))
+    ):
+        return
 
     # Skip validation for callables (common pattern for dynamic defaults)
     if callable(default_value):
@@ -339,8 +364,14 @@ def _validate_default_value(
     if origin is list:
         return
 
+    # Unwrap generics, e.g. dict[str, int]
+    expected_type = typing.get_origin(expected_type) or expected_type
+
+    if not isinstance(expected_type, type):
+        return
+
     # Check if the default value matches the expected type
-    if not isinstance(default_value, expected_type):
+    if not isinstance(default_value, (expected_type, *_COMPATIBLE_DEFAULTS.get(expected_type, ()))):
         raise TypedModelError(
             f"Field '{model_name}.{field_name}' default value {default_value!r} "
             f"is not compatible with annotation {annotation}. "
@@ -352,11 +383,21 @@ def _validate_default_value(
         )
 
 
+def _replace_mutable_default(field: models.Field) -> None:
+    """Give each model instance its own copy of a mutable default. The replacement can be used in migrations."""
+
+    default_value = field.default
+
+    if isinstance(default_value, dict | list | set):
+        field.default = functools.partial(copy.deepcopy, default_value) if default_value else type(default_value)
+
+
 def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | str | None:
     """Extract the Model class from an annotation for relationship fields.
 
     Handles: Model, Model | None, list[Model]
     """
+
     none_types = (type(None), getattr(types, "NoneType", type(None)))
     origin = typing.get_origin(annotation)
     args = typing.get_args(annotation)
@@ -376,35 +417,9 @@ def _extract_relation_target(annotation: typing.Any) -> type[models.Model] | str
     if isinstance(annotation, type) and issubclass(annotation, models.Model):
         return annotation
 
-    # Phase 1.6: Handle string forward references
-    if isinstance(annotation, str):
-        # Try to resolve the forward reference by checking module globals
-        try:
-            # Get the calling module's globals
-            frame = inspect.currentframe()
-
-            try:
-                # Go up to find the module where the model is being defined
-                caller_frame = frame.f_back
-                while caller_frame:
-                    globals_dict = caller_frame.f_globals
-                    model_class = globals_dict.get(annotation)
-
-                    if model_class and isinstance(model_class, type) and issubclass(model_class, models.Model):
-                        return model_class
-
-                    caller_frame = caller_frame.f_back
-            finally:
-                del frame
-
-            return None
-        except Exception as e:
-            # Forward reference resolution failed - this is expected for unresolved strings
-            # Log at debug level for troubleshooting
-            logger = logging.getLogger(__name__)
-            logger.debug(f"Forward reference resolution failed: {e}")
-
-        return annotation
+    # Not defined yet, so let Django resolve it lazily
+    if isinstance(annotation, typing.ForwardRef):
+        return annotation.__forward_arg__
 
     return None
 
@@ -451,10 +466,16 @@ def process_annotations(
                 # Patch in the target model from annotation when __unset__
                 if getattr(value.remote_field, "model", None) == _UNSET_TO:
                     target = _extract_relation_target(annotation)
-                    print(0, target)
                     if target is not None:
                         value.remote_field.model = target
-                        print(2, value.remote_field.model)
+
+                        if (
+                            target == "self"
+                            and isinstance(value, models.ManyToManyField)
+                            and not getattr(value, "_symmetrical_explicitly_set", False)
+                        ):
+                            # Django sets this in the constructor, before the target is known
+                            value.remote_field.symmetrical = True
                     else:
                         # Couldn't resolve target - raise clear error
                         field_type_name = type(value).__name__
@@ -495,6 +516,7 @@ def process_annotations(
             # Phase 1.5: Validate default value matches annotation
             if value.default is not models.NOT_PROVIDED:
                 _validate_default_value(value, annotation, model_name, name)
+                _replace_mutable_default(value)
 
             # Handle docstring as help_text for existing fields
             if f"__{name}_docstring__" in attrs:
@@ -515,6 +537,8 @@ def process_annotations(
         # Apply default value if it exists
         if "default" in field_kwargs:
             django_field.default = field_kwargs["default"]
+            _validate_default_value(django_field, annotation, model_name, name)
+            _replace_mutable_default(django_field)
 
         # Phase 6.2: Empty string defaults imply blank=True for string fields
         default_value = field_kwargs.get("default", getattr(django_field, "default", None))
@@ -533,6 +557,7 @@ def process_annotations(
 
 def convert_unannotated_fields(attrs: dict[str, typing.Any], annotations: dict[str, typing.Any]) -> None:
     """Convert unannotated field assignments to annotations."""
+
     for name, value in attrs.items():
         # Skip special attributes and methods
         if name.startswith("_") or callable(value):
@@ -596,16 +621,23 @@ def convert_unannotated_fields(attrs: dict[str, typing.Any], annotations: dict[s
             annotations[name] = str  # Fallback
 
 
-def inject_meta_options(attrs: dict[str, typing.Any], kwargs: dict[str, typing.Any]) -> None:
-    """Handle Meta class and app_label injection."""
+def inject_meta_options(
+    attrs: dict[str, typing.Any], kwargs: dict[str, typing.Any], bases: tuple[type, ...] = ()
+) -> None:
+    """Merge class kwargs into Meta. Options set directly on the class's own Meta win."""
+
+    if not kwargs:
+        # Leave Meta alone so that Django's own inheritance from abstract parents applies
+        return
+
     meta = attrs.get("Meta")
 
     if meta is None:
-        # Create a basic Meta class if none exists
-        meta = type("Meta", (), {})
+        # Without its own Meta, a model uses the one it inherits
+        parent_metas = [getattr(base, "Meta") for base in bases if hasattr(base, "Meta")]  # noqa: B009
+        meta = type("Meta", tuple(parent_metas[:1]), {})
         attrs["Meta"] = meta
 
-    # Apply all kwargs to Meta, but do not override options already set on Meta
     for key, value in kwargs.items():
-        if not hasattr(meta, key):
+        if key not in vars(meta):
             setattr(meta, key, value)

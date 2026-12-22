@@ -944,7 +944,12 @@ def ForeignKey(
     if limit_choices_to is not None:
         kw["limit_choices_to"] = limit_choices_to
 
-    return models.ForeignKey(target, **kw)
+    field = models.ForeignKey(target, **kw)
+
+    if "null" in kwargs:
+        field._null_explicitly_set = True  # type: ignore[attr-defined]
+
+    return field
 
 
 @overload
@@ -1019,7 +1024,12 @@ def OneToOne(
     if limit_choices_to is not None:
         kw["limit_choices_to"] = limit_choices_to
 
-    return models.OneToOneField(target, **kw)
+    field = models.OneToOneField(target, **kw)
+
+    if "null" in kwargs:
+        field._null_explicitly_set = True  # type: ignore[attr-defined]
+
+    return field
 
 
 @overload
@@ -1097,4 +1107,9 @@ def ManyToMany(
     if db_table is not None:
         kw["db_table"] = db_table
 
-    return models.ManyToManyField(target, **kw)
+    field = models.ManyToManyField(target, **kw)
+
+    if "symmetrical" in kwargs:
+        field._symmetrical_explicitly_set = True  # type: ignore[attr-defined]
+
+    return field

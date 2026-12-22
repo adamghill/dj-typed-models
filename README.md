@@ -48,7 +48,7 @@ class Person(TypedModel, db_table="people", ordering=["name"]):
 - IDE autocomplete for all Meta options
 - Less boilerplate code
 - Type validation for Meta option values
-- Can be combined with inner `Meta` class (inner `Meta` wins for conflicts)
+- Can be combined with inner `Meta` class (options set directly on the inner `Meta` win for conflicts)
 
 Both approaches work and can be mixed as needed.
 
@@ -108,6 +108,8 @@ class Person(TypedModel):
     age: int = 25        # Sets default=25 on the IntegerField
     active: bool = True  # Sets default=True on the BooleanField
 ```
+
+Mutable defaults such as `metadata: dict = {}` are copied for each instance.
 
 ## Field Helpers
 
@@ -215,18 +217,31 @@ class BadModel(TypedModel):
     name: str = Char(max_length=50, default=123)  # int default for str field
 ```
 
-#### 5. Forward Reference Resolution
-Handles string forward references with clear error messages:
+#### 5. Forward References
+Models can refer to themselves, to models defined later, or to models in other apps:
 
 ```python
-# ✅ This works (if AuthorModel is defined)
 class BookModel(TypedModel):
-    author: "AuthorModel" = ForeignKey(on_delete=models.CASCADE)
-
-# ❌ Clear error if reference can't be resolved
-class BadModel(TypedModel):
-    author: "NonExistentModel" = ForeignKey(on_delete=models.CASCADE)
+    sequel: "BookModel | None"
+    author: "AuthorModel" = ForeignKey(on_delete=models.PROTECT)  # Defined later in the same app
+    owner: "auth.User"
 ```
+
+Quotes mean "this model is defined later". If it never gets defined, `manage.py check` reports it as `fields.E300`.
+Put them around the whole annotation: `"AuthorModel | None"`, not `"AuthorModel" | None`.
+
+An undefined name without quotes raises an error immediately, so typos are caught:
+
+```python
+# ❌ This will raise TypedModelError on Python 3.14+ or with `from __future__ import annotations`
+#    (otherwise Python raises its own NameError)
+class BadModel(TypedModel):
+    name: strr
+```
+
+In those same cases, a model can refer to itself without quotes.
+
+Ruff's `UP037` rule removes quotes that it considers unnecessary. Turn it off for your models if it removes these.
 
 #### 6. Unknown Type Validation
 Unknown or unsupported type annotations always raise clear errors:

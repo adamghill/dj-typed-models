@@ -1,11 +1,13 @@
 """Tests for default value compatibility validation."""
 
+import decimal
+
 import pytest
-from django.db import models
+from django.utils.translation import gettext_lazy
 
 from dj_typed_models import TypedModel
 from dj_typed_models.errors import TypedModelError
-from dj_typed_models.fields import Char, Integer
+from dj_typed_models.fields import Char, Decimal, Float, Integer
 
 
 def test_default_value_mismatch_raises_error():
@@ -54,3 +56,33 @@ def test_callable_default_is_skipped():
     # Should not raise any errors
     field = CallableDefaultModel._meta.get_field("name")
     assert field.default == get_default_name
+
+
+def test_plain_default_mismatch_raises_error():
+    """A plain default is validated in the same way as a helper default."""
+    with pytest.raises(TypedModelError, match="Expected type: int"):
+
+        class BadPlainDefaultModel(TypedModel, app_label="test_app"):
+            age: int = "abc"
+
+
+def test_int_default_for_float_and_decimal_works():
+    """An int is a valid default for float and Decimal fields."""
+
+    class IntDefaultModel(TypedModel, app_label="test_app"):
+        rating: float = Float(default=0)
+        plain_rating: float = 0
+        price: decimal.Decimal = Decimal(default=0)
+
+    assert IntDefaultModel().rating == 0
+    assert IntDefaultModel().plain_rating == 0
+    assert IntDefaultModel().price == 0
+
+
+def test_lazy_translation_default_works():
+    """A lazy translation is a valid default for a str field."""
+
+    class LazyDefaultModel(TypedModel, app_label="test_app"):
+        name: str = gettext_lazy("Untitled")
+
+    assert LazyDefaultModel._meta.get_field("name").has_default()

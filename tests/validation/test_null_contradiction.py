@@ -1,11 +1,10 @@
 """Tests for null=False contradiction with | None annotation."""
 
 import pytest
-from django.db import models
 
 from dj_typed_models import TypedModel
 from dj_typed_models.errors import TypedModelError
-from dj_typed_models.fields import Char, ForeignKey, Integer
+from dj_typed_models.fields import Char, ForeignKey, Integer, OneToOne
 
 
 def test_null_false_with_optional_annotation_raises_error():
@@ -67,3 +66,16 @@ def test_null_false_without_optional_annotation_is_fine():
             app_label = "test_app"
 
     assert NullFalseNonOptionalModel._meta.get_field("name").null is False
+
+
+@pytest.mark.parametrize("helper", [ForeignKey, OneToOne])
+def test_null_false_with_optional_relationship_raises_error(helper):
+    """Explicitly setting null=False while annotating Model | None raises TypedModelError."""
+
+    class NullContradictionTarget(TypedModel, app_label="test_app"):
+        name: str
+
+    with pytest.raises(TypedModelError, match="null=False"):
+
+        class BadModel(TypedModel, app_label="test_app"):
+            target: NullContradictionTarget | None = helper(null=False)

@@ -1,5 +1,7 @@
 """Custom exceptions for dj-typed-models."""
 
+import typing
+
 
 class TypedModelError(TypeError):
     """Raised when there's a problem with a typed model definition.
@@ -17,7 +19,7 @@ class TypedModelError(TypeError):
         *,
         model_name: str | None = None,
         field_name: str | None = None,
-        annotation: type | None = None,
+        annotation: typing.Any = None,
         value: object | None = None,
     ) -> None:
         super().__init__(message)
