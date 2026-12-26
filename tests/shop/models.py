@@ -57,6 +57,7 @@ class Product(Named):
     attributes: dict[str, str] = {}
     sizes: list[int] = JSON(default=[1, 2])
     description: str | None = ""
+    weight: int | None = None
     created: datetime.datetime = DateTime(auto_now_add=True)
 
     objects = ProductManager()

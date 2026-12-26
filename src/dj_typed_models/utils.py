@@ -193,8 +193,8 @@ def process_annotations(
 
         _convert_to_enum(field, annotation)
         _check_default(field, annotation, fail)
+        _set_blank(field, is_none=field.null and name in attrs and value is None)
         _replace_mutable_default(field)
-        _set_blank(field)
 
         if docstring := attrs.pop(f"__{name}_docstring__", None):
             field.help_text = docstring
@@ -435,14 +435,17 @@ def _enum_value_from_object(
     return value.value if isinstance(value, Enum) else value
 
 
-def _set_blank(field: models.Field) -> None:
-    """An empty string as the default means that the field can be blank."""
+def _set_blank(field: models.Field, *, is_none: bool) -> None:
+    """An empty value as the default means that the field can be left empty in forms.
 
-    if (
-        isinstance(field, models.CharField | models.TextField)
-        and field.default == ""
-        and not getattr(field, "_blank_explicitly_set", False)
-    ):
+    `is_none` is for `= None`, which isn't set as the default because Django already uses None.
+    """
+
+    if getattr(field, "_blank_explicitly_set", False):
+        return
+
+    # `empty_values` is what Django's own validation counts as empty, so 0 and False aren't
+    if is_none or field.default in field.empty_values or field.default in (dict, list):
         field.blank = True
 
 

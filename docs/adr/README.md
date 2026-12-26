@@ -10,3 +10,4 @@ left behind live in `AGENTS.md`.
 | 0003 | [Meta options are class arguments, not a decorator](0003-class-arguments-for-meta.md) | Accepted |
 | 0004 | [Many-to-many relationships are annotated with `Many`](0004-many.md) | Accepted |
 | 0005 | [Enum fields return members of the enum](0005-enum-values.md) | Accepted |
+| 0006 | [`\| None` sets `null`, and an empty default sets `blank`](0006-null-and-blank.md) | Accepted |

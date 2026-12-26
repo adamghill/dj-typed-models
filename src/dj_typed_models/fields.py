@@ -140,7 +140,7 @@ def Integer(
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -175,7 +175,7 @@ def BigInteger(
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -210,7 +210,7 @@ def SmallInteger(
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -245,7 +245,7 @@ def PositiveInteger(
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -280,7 +280,7 @@ def PositiveSmallInteger(
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -315,7 +315,7 @@ def PositiveBigInteger(
     default: int | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -350,7 +350,7 @@ def Float(
     default: float | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -387,7 +387,7 @@ def Decimal(
     default: decimal.Decimal | int | float | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -424,7 +424,7 @@ def Boolean(
     default: bool | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -572,7 +572,7 @@ def IPAddress(
     default: str | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -611,7 +611,7 @@ def DateTime(
     default: datetime.datetime | Callable[[], datetime.datetime] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -650,7 +650,7 @@ def Date(
     default: datetime.date | Callable[[], datetime.date] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -689,7 +689,7 @@ def Time(
     default: datetime.time | Callable[[], datetime.time] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -726,7 +726,7 @@ def Duration(
     default: datetime.timedelta | Callable[[], datetime.timedelta] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -761,7 +761,7 @@ def UUID(
     default: uuid.UUID | Callable[[], uuid.UUID] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -796,7 +796,7 @@ def JSON(
     default: dict | list | Callable[[], dict | list] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -835,7 +835,7 @@ def Binary(
     default: bytes | Callable[[], bytes] | NotProvided = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
-    blank: bool = False,
+    blank: bool | NotProvided = _NOT_PROVIDED,
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
@@ -1108,6 +1108,9 @@ def ForeignKey(
     if "null" in kwargs:
         cast(Any, field)._null_explicitly_set = True
 
+    if "blank" in kwargs:
+        cast(Any, field)._blank_explicitly_set = True
+
     return field
 
 
@@ -1187,6 +1190,9 @@ def OneToOne(
 
     if "null" in kwargs:
         cast(Any, field)._null_explicitly_set = True
+
+    if "blank" in kwargs:
+        cast(Any, field)._blank_explicitly_set = True
 
     return field
 

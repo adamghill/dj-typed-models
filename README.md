@@ -60,17 +60,32 @@ Any other annotation raises an error. A `ClassVar` is ignored.
 
 A list isn't converted automatically. Use the `JSON` helper to store one: `sizes: list[int] = JSON(default=list)`.
 
-### Nullable fields
+### Optional fields
 
-`| None` sets `null=True`:
+`| None` sets `null=True`, and an empty default sets `blank=True`:
 
 ```python
 class Person(TypedModel):
     name: str
+    nickname: str = ""
+    height: int | None
     age: int | None = None
 ```
 
-Type checkers treat a field without a value as a required argument, so add `= None` to be able to leave it out of `Person(name="Ada")`.
+| Field | Can be `NULL` in the database | Can be left empty in forms |
+| --- | --- | --- |
+| `name: str` | No | No |
+| `nickname: str = ""` | No | Yes |
+| `height: int \| None` | Yes | No |
+| `age: int \| None = None` | Yes | Yes |
+
+An empty default is `None`, `""`, `{}`, `[]` or `b""`, the values that Django's validation counts as empty. `0` and `False` aren't.
+
+- For optional text, use `str = ""`. With `str | None = ""`, the default is `""`, but a form that is left empty saves `NULL`.
+- To decide for yourself, pass `blank` to a helper: `age: int | None = Integer(blank=True)`.
+- Files and many-to-many relationships don't have an empty default, so they need `blank=True`.
+
+Type checkers treat a field without a value as a required argument, so with `= None` you can also leave it out of `Person(name="Ada", height=170)`.
 
 ### Default values
 
@@ -78,7 +93,6 @@ Type checkers treat a field without a value as a required argument, so add `= No
 class Person(TypedModel):
     name: str = "Unknown"
     active: bool = True
-    nickname: str = ""  # Also sets `blank=True`
     settings: dict = {}  # Copied for each instance
 ```
 

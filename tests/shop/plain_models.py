@@ -38,9 +38,10 @@ class Product(Named):
     photo = models.FileField(upload_to="photos", blank=True)
     price = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     tags = models.ManyToManyField(Tag, related_name="products")
-    attributes = models.JSONField(default=dict)
+    attributes = models.JSONField(blank=True, default=dict)
     sizes = models.JSONField(default=lambda: [1, 2])
     description = models.CharField(max_length=255, null=True, blank=True, default="")
+    weight = models.IntegerField(null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
 
