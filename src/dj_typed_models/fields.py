@@ -806,27 +806,24 @@ def JSON(
     validators: list[Any] | None = None,
     error_messages: dict[str, str] | None = None,
     **kwargs: Any,
-) -> dict:
-    """JSONField."""
+) -> Any:
+    """JSONField. The type isn't checked, because it can be a dict or a list."""
 
-    return cast(
-        dict,
-        _field(
-            models.JSONField,
-            null=null,
-            default=default,
-            primary_key=primary_key,
-            blank=blank,
-            db_index=db_index,
-            unique=unique,
-            verbose_name=verbose_name,
-            help_text=help_text,
-            encoder=encoder,
-            decoder=decoder,
-            validators=validators or [],
-            error_messages=error_messages,
-            **kwargs,
-        ),
+    return _field(
+        models.JSONField,
+        null=null,
+        default=default,
+        primary_key=primary_key,
+        blank=blank,
+        db_index=db_index,
+        unique=unique,
+        verbose_name=verbose_name,
+        help_text=help_text,
+        encoder=encoder,
+        decoder=decoder,
+        validators=validators or [],
+        error_messages=error_messages,
+        **kwargs,
     )
 
 

@@ -398,7 +398,7 @@ The error has `model_name`, `field_name`, `annotation` and `value` attributes.
 
 ## Type checkers
 
-The test suite runs [ty](https://docs.astral.sh/ty/), [pyright](https://microsoft.github.io/pyright/) and [mypy](https://mypy-lang.org/) on example models. All three check attributes, constructor arguments, helper options, and that a helper matches its annotation. Only ty checks the values of Meta options.
+The test suite runs [ty](https://docs.astral.sh/ty/), [pyright](https://microsoft.github.io/pyright/) and [mypy](https://mypy-lang.org/) on example models. All three check attributes, constructor arguments, helper options, and that a helper matches its annotation, except for `JSON` and `Generated`, whose type depends on their options. Only ty checks the values of Meta options.
 
 ### Known limitations
 

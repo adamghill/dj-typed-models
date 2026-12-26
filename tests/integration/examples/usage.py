@@ -110,6 +110,13 @@ class Genre(TypedModel, TimeStamped):
     name: str
 
 
+class Settings(TypedModel):
+    options: dict = JSON(default=dict)
+    counts: dict[str, int] | None = JSON(default={"a": 1})
+    sizes: list[int] = JSON(default=list)
+    names: list[str] | None = JSON(null=True)
+
+
 author = Author(name="Ada")
 post = Post(title="Hello", author=author)
 
@@ -162,6 +169,11 @@ if isinstance(document.target, Post):
 assert_type(Genre(name="Folk").created, datetime.datetime)
 assert_type(Genre.objects.get(), Genre)
 Genre()  # error
+
+# JSON is a dict or a list
+assert_type(Settings().options, dict)
+assert_type(Settings().sizes, list[int])
+assert_type(Settings(counts=None).counts, dict[str, int] | None)
 
 # The constructor is checked
 Post(title=123, author=author)  # error
