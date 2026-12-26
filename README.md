@@ -408,6 +408,8 @@ These work when they run, but type checkers report them as errors:
 - `Post(id=1)`, unless the model declares it: `id: int = BigAuto()`
 - `Post(author_id=1)`
 - `Report(file=ContentFile(...))`. Use `report.file.save()` instead.
+- `class Genre(TimeStampedModel, TypedModel)`, with another abstract model that has a `Meta`. Put `TypedModel` first. Its fields also aren't known as constructor arguments: `Genre(created=...)`.
+- A `Meta` class in a model, in pyright only. Use class arguments instead, such as `class Person(TypedModel, ordering=["name"])`.
 
 Type checkers also expect every field without a value as a constructor argument, although Django doesn't.
 
