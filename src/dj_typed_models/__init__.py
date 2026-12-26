@@ -37,7 +37,7 @@ from dj_typed_models.fields import (
     Text,
     Time,
 )
-from dj_typed_models.models import Model, TypedModel
+from dj_typed_models.models import TypedModel
 
 __all__ = [
     "JSON",
@@ -67,7 +67,6 @@ __all__ = [
     "Integer",
     "Many",
     "ManyToMany",
-    "Model",
     "OneToOne",
     "PositiveBigInteger",
     "PositiveInteger",
