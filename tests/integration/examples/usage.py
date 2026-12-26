@@ -7,10 +7,12 @@ only by those. Any other line must not be reported.
 import datetime
 import decimal
 import uuid
-from typing import TYPE_CHECKING, ClassVar, assert_type
+from typing import TYPE_CHECKING, ClassVar, assert_type, cast
 
+from django.contrib import admin
 from django.db.models import (
     DateTimeField,
+    IntegerChoices,
     IntegerField,
     Manager,
     Model,
@@ -39,6 +41,7 @@ from dj_typed_models import (
     IPAddress,
     Many,
     ManyToMany,
+    PositiveSmallInteger,
     TypedModel,
 )
 
@@ -117,6 +120,15 @@ class Settings(TypedModel):
     names: list[str] | None = JSON(null=True)
 
 
+class Level(IntegerChoices):
+    UNKNOWN = 0
+    HIGH = 1
+
+
+class Ticket(TypedModel):
+    level: Level = cast(Level, PositiveSmallInteger(default=Level.UNKNOWN))
+
+
 author = Author(name="Ada")
 post = Post(title="Hello", author=author)
 
@@ -175,6 +187,9 @@ assert_type(Settings().options, dict)
 assert_type(Settings().sizes, list[int])
 assert_type(Settings(counts=None).counts, dict[str, int] | None)
 
+# An enum in another field than the one from `Choices` needs a cast
+assert_type(Ticket(level=Level.HIGH).level, Level)
+
 # The constructor is checked
 Post(title=123, author=author)  # error
 Post(titel="Hello", author=author)  # error
@@ -212,6 +227,10 @@ Post(title="Hello", author_id=1)  # error
 Genre(name="Folk", created=datetime.datetime.now())  # error
 
 
+class SmallLevel(TypedModel):
+    level: Level = PositiveSmallInteger(default=Level.UNKNOWN)  # error
+
+
 class Label(TimeStamped, TypedModel):  # error: mypy, pyright
     name: str
 
@@ -221,3 +240,7 @@ class Shelf(TypedModel):
 
     class Meta:  # error: pyright
         ordering = ["name"]
+
+
+admin.site.register((Author, Post))
+admin.site.register([Author, Post])  # error: mypy
