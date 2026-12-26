@@ -70,7 +70,7 @@ INTENDED_DIFFERENCES = {
 # These have a test of their own
 OTHER_HELPERS = {"Choices", "GenericForeignKey"}
 
-NOT_HELPERS = {"Many", "Model", "TypedModel", "TypedModelError"}
+NOT_HELPERS = {"Many", "TypedModel", "TypedModelError"}
 
 
 def deconstruct(field):

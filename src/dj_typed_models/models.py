@@ -98,10 +98,6 @@ class TypedModelBase(DjangoModelBase):
     """Metaclass that converts type hints to Django fields before ModelBase processes them."""
 
     def __new__(cls, name, bases, attrs, **kwargs):
-        # Skip for the base Model class itself to avoid recursion/infinite loop
-        if name == "Model" and attrs.get("__module__") == "dj_typed_models.models":
-            return super().__new__(cls, name, bases, attrs, **kwargs)
-
         # The frame that is executing the class statement, unless a subclassed metaclass is in between
         frame = sys._getframe(1)
 
@@ -173,6 +169,3 @@ class TypedModel(models.Model, metaclass=TypedModelBase):
 
 # Models shouldn't inherit a Meta that only makes this class abstract, because it ends up in migrations
 del typing.cast(typing.Any, TypedModel).Meta
-
-# Simple alias for convenience
-Model = TypedModel
