@@ -166,7 +166,8 @@ class TypedModel(models.Model, metaclass=TypedModelBase):
     ) -> None:
         super().__init_subclass__()
 
-    class Meta:
+    # `Any` makes type checkers accept another abstract base that has a `Meta`
+    class Meta(typing.Any):
         abstract = True
 
 

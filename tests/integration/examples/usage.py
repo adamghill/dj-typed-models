@@ -9,7 +9,14 @@ import decimal
 import uuid
 from typing import TYPE_CHECKING, ClassVar, assert_type
 
-from django.db.models import IntegerField, Manager, QuerySet, TextChoices
+from django.db.models import (
+    DateTimeField,
+    IntegerField,
+    Manager,
+    Model,
+    QuerySet,
+    TextChoices,
+)
 from django.db.models.fields.files import FieldFile, ImageFieldFile
 
 from dj_typed_models import (
@@ -92,6 +99,17 @@ class Line(TypedModel):
     number: int
 
 
+class TimeStamped(Model):
+    created = DateTimeField(auto_now_add=True)
+
+    class Meta:
+        abstract = True
+
+
+class Genre(TypedModel, TimeStamped):
+    name: str
+
+
 author = Author(name="Ada")
 post = Post(title="Hello", author=author)
 
@@ -140,6 +158,11 @@ document.target.title  # error
 if isinstance(document.target, Post):
     document.target.title.upper()
 
+# Abstract models that aren't typed can be another base
+assert_type(Genre(name="Folk").created, datetime.datetime)
+assert_type(Genre.objects.get(), Genre)
+Genre()  # error
+
 # The constructor is checked
 Post(title=123, author=author)  # error
 Post(titel="Hello", author=author)  # error
@@ -174,3 +197,15 @@ class BadHelpers(TypedModel):
 post.author_id  # error
 Post(id=1, title="Hello", author=author)  # error
 Post(title="Hello", author_id=1)  # error
+Genre(name="Folk", created=datetime.datetime.now())  # error
+
+
+class Label(TimeStamped, TypedModel):  # error: mypy, pyright
+    name: str
+
+
+class Shelf(TypedModel):
+    name: str
+
+    class Meta:  # error: pyright
+        ordering = ["name"]
