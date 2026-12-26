@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 The first release. It supports Python 3.11+ and Django 5.2+, and it's experimental: the API may change before 1.0.
 
 - Add `TypedModel`, which creates Django fields from type annotations.
