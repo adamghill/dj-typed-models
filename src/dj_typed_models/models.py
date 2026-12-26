@@ -11,6 +11,7 @@ from django.db.models.base import ModelBase as DjangoModelBase
 
 from dj_typed_models.annotations import get_annotations
 from dj_typed_models.errors import TypedModelError
+from dj_typed_models.fields import _Text
 from dj_typed_models.utils import (
     get_python_type_name,
     inject_meta_options,
@@ -145,8 +146,8 @@ class TypedModel(models.Model, metaclass=TypedModelBase):
         db_table_comment: str | None = None,
         db_tablespace: str | None = None,
         ordering: list[str] | None = None,
-        verbose_name: str | None = None,
-        verbose_name_plural: str | None = None,
+        verbose_name: _Text | None = None,
+        verbose_name_plural: _Text | None = None,
         indexes: list[models.Index] | None = None,
         constraints: list[models.BaseConstraint] | None = None,
         unique_together: list[str] | list[list[str]] | None = None,

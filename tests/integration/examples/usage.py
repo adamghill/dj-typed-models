@@ -20,6 +20,7 @@ from django.db.models import (
     TextChoices,
 )
 from django.db.models.fields.files import FieldFile, ImageFieldFile
+from django.utils.translation import gettext_lazy as _
 
 from dj_typed_models import (
     JSON,
@@ -324,3 +325,19 @@ class BadCallableDefaults(TypedModel):
     uid: uuid.UUID = UUID(default=get_text)  # error
     data: bytes = Binary(default=get_text)  # error
     options: dict = JSON(default=get_text)  # error
+
+
+# Text can be translated
+class Translated(TypedModel, verbose_name=_("thing"), verbose_name_plural=_("things")):
+    name: str = Char(
+        verbose_name=_("name"),
+        help_text=_("The name to show."),
+        error_messages={"blank": _("Enter a name."), "unique": "Taken."},
+    )
+    author: Author = ForeignKey(verbose_name=_("author"), help_text=_("Who wrote it."))
+    status: Status = Choices(Status, help_text=_("Is it live?"))
+
+
+class BadTranslated(TypedModel):
+    name: str = Char(help_text=1)  # error
+    title: str = Char(error_messages={"blank": 1})  # error
