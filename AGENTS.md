@@ -63,7 +63,7 @@ Check these for each new release:
 - `Field.from_db_value`, `to_python` and `value_from_object`: set on the instance of an enum field
 - `Field.default`, `null`, `blank`, `choices` and `help_text`: set after the field is created
 - `annotationlib.get_annotate_from_class_namespace`, and the code and closure of `__annotate__`
-  functions (Python 3.14+)
+  functions, including its `__classdict__` cell (Python 3.14+)
 
 ## Tests
 

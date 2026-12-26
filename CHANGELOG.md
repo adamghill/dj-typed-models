@@ -14,4 +14,5 @@ The first release.
 - Add `null=True` from `| None`, and `blank=True` from an empty default such as `None`, `""` or `{}`.
 - Add `help_text` from the string after a field.
 - Add references to models that are defined later, with quotes.
-- Add `TypedModelError` for mistakes in a model, such as a default that doesn't match its annotation.
+- Add `TypedModelError` for mistakes in a model, such as a default that doesn't match its annotation, or a field
+  that hides the module in its annotation.

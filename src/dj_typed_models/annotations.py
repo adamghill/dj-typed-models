@@ -11,6 +11,7 @@ created, so they are kept as `ForwardRef` and handed to Django as lazy relations
 import __future__
 
 import ast
+import builtins
 import sys
 import types
 import typing
@@ -46,14 +47,14 @@ def get_annotations(
 
     module = sys.modules.get(attrs.get("__module__", ""))
     # Later entries win
-    namespace = {**attrs, **vars(module)} if module else dict(attrs)
-    namespace.update(frame.f_locals if frame else {})
+    outer = {**(vars(module) if module else {}), **(frame.f_locals if frame else {})}
+    namespace = {**attrs, **outer}
 
     # With `from __future__ import annotations` every annotation is a string, so that doesn't mean it was quoted
     is_postponed = bool(frame and frame.f_code.co_flags & __future__.annotations.compiler_flag)
     resolved = {}
 
-    for field_name, annotation in _get_raw_annotations(attrs, model_name).items():
+    for field_name, annotation in _get_raw_annotations(attrs, outer, model_name).items():
         if field_name.startswith("_"):
             resolved[field_name] = annotation
             continue
@@ -74,7 +75,9 @@ def get_annotations(
     return resolved
 
 
-def _get_raw_annotations(attrs: dict[str, typing.Any], model_name: str) -> dict[str, typing.Any]:
+def _get_raw_annotations(
+    attrs: dict[str, typing.Any], outer: dict[str, typing.Any], model_name: str
+) -> dict[str, typing.Any]:
     if "__annotations__" in attrs:
         return attrs["__annotations__"]
 
@@ -96,10 +99,67 @@ def _get_raw_annotations(attrs: dict[str, typing.Any], model_name: str) -> dict[
             )
         )
     except Exception as e:
-        raise TypedModelError(
-            f"Annotations for '{model_name}' could not be evaluated: {e}",
-            model_name=model_name,
-        ) from e
+        message = f"Annotations for '{model_name}' could not be evaluated: {e}"
+        outer = {**vars(builtins), **outer}
+
+        if name := _get_shadowing_name(typing.cast(types.FunctionType, annotate), e, outer):
+            message = f"{message}. {get_shadowing_hint(model_name, name, outer[name])}"
+
+        raise TypedModelError(message, model_name=model_name) from e
+
+
+def _get_shadowing_name(
+    annotate: types.FunctionType, error: Exception, outer: dict[str, typing.Any]
+) -> str | None:
+    """Get the class attribute that caused `error` by hiding something in `outer` with the same name.
+
+    To be sure that it's the cause, evaluate the annotations again without the attribute.
+    """
+
+    closure = dict(zip(annotate.__code__.co_freevars, annotate.__closure__ or (), strict=True))
+
+    if "__classdict__" not in closure:
+        return None
+
+    # Where Python looks for a name before the globals
+    class_dict = closure["__classdict__"].cell_contents
+
+    for name in annotate.__code__.co_names:
+        if name not in class_dict or name not in outer:
+            continue
+
+        names = {
+            "__classdict__": {k: v for k, v in class_dict.items() if k != name},
+            name: outer[name],
+        }
+
+        try:
+            _with_placeholders(
+                lambda placeholders, names=names: _call_annotate(
+                    annotate, {**names, **placeholders}
+                )
+            )
+        except Exception as e:  # noqa: BLE001 - evaluating the user's annotations can raise anything
+            if (type(e), str(e)) == (type(error), str(error)):
+                continue
+
+        return name
+
+    return None
+
+
+def get_shadowing_hint(model_name: str, name: str, hidden: typing.Any = None) -> str:
+    """Explain that a class attribute hides something with the same name, e.g. an imported module."""
+
+    if isinstance(hidden, types.ModuleType):
+        alias = "dt" if hidden.__name__ == "datetime" else f"{name}_lib"
+        kind = "module"
+        fix = f"Import the module under another name: `import {hidden.__name__} as {alias}`."
+    else:
+        kind = "type"
+        fix = f"Use another name for the type, such as `{name}_type`, or rename the attribute."
+
+    return f"In the annotations, '{name}' is '{model_name}.{name}' instead of the {kind} '{name}'. {fix}"
 
 
 def _call_annotate(

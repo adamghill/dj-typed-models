@@ -15,6 +15,7 @@ from django.db import models
 from django.db.models.fields.files import FieldFile, ImageFieldFile
 from django.utils.functional import Promise
 
+from dj_typed_models.annotations import get_shadowing_hint
 from dj_typed_models.errors import TypedModelError
 from dj_typed_models.fields import Many, create_enum_field, get_enum_choices
 
@@ -186,6 +187,7 @@ def process_annotations(
             _set_null(field, annotation, fail)
             _set_choices(field, annotation)
         else:
+            _check_not_another_field(attrs, annotation, model_name, fail)
             field = _create_field(annotation, fail)
 
             if value is not None:
@@ -253,6 +255,28 @@ def get_python_type_name(field: models.Field) -> str:
         return "tuple"
 
     return _FIELD_TO_TYPES.get(type(field), (typing.Any,))[0].__name__
+
+
+def _check_not_another_field(
+    attrs: dict[str, typing.Any],
+    annotation: FieldAnnotation,
+    model_name: str,
+    fail: Callable[..., typing.NoReturn],
+) -> None:
+    """Fail if the annotation is another field of the model, e.g. after `date: date = Date()`.
+
+    Both attributes would be the same field, so Django would lose one of them.
+    """
+
+    if not isinstance(annotation.raw, models.Field):
+        return
+
+    for name, value in attrs.items():
+        if value is annotation.raw:
+            fail(
+                f"is annotated with the field '{name}', not a type. "
+                f"{get_shadowing_hint(model_name, name)}"
+            )
 
 
 def _create_field(

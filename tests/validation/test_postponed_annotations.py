@@ -53,3 +53,12 @@ def test_postponed_unquoted_undefined_name_raises_error():
             name: strr
 
     assert exc_info.value.field_name == "name"
+
+
+def test_postponed_annotation_ignores_a_field_with_the_name_of_its_module():
+    class PostponedHidden(TypedModel, app_label="test_app"):
+        datetime: datetime.datetime | None = None
+        date: datetime.date | None = None
+
+    assert isinstance(PostponedHidden._meta.get_field("datetime"), models.DateTimeField)
+    assert type(PostponedHidden._meta.get_field("date")) is models.DateField

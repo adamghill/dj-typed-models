@@ -202,6 +202,25 @@ class Theme(TypedModel):
     background: str = Color(max_length=7)
 ```
 
+### Fields named after a module or type
+
+A field hides a module or type with the same name from the annotations in the model. Import it under another name:
+
+```python
+import datetime as dt
+import uuid as uuid_lib
+
+from dj_typed_models import UUID, TypedModel
+
+
+class Event(TypedModel):
+    uuid: uuid_lib.UUID = UUID(default=uuid_lib.uuid4)
+    datetime: dt.datetime | None = None
+    date: dt.date | None = None
+```
+
+With `import uuid` and `uuid: uuid.UUID`, type checkers report an error. When the code runs on Python 3.14+, `TypedModelError` explains it. Older versions raise Python's own `AttributeError` or `TypeError` instead, because they evaluate the annotation before this package can check it, unless the module has `from __future__ import annotations`.
+
 ## Relationships
 
 `ForeignKey`, `OneToOne` and `ManyToMany` get the related model from the annotation:
