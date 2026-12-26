@@ -1,5 +1,7 @@
 # DX Hardening Plan
 
+> **Finished, and kept for history.** The code samples no longer match the library. The current rules are in `AGENTS.md`, and the decisions in [`docs/adr/`](../adr/README.md).
+
 Goal: catch as many model-definition errors as possible **at IDE-time** (via type checkers) and **at class-creation time** (via the metaclass), with clear, actionable error messages. No custom type-checker plugin.
 
 ## Background
