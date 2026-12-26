@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 import decimal
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, cast, overload
 
@@ -11,6 +11,15 @@ from django.db import models
 from django.db.models.fields.files import FieldFile, ImageFieldFile
 
 from dj_typed_models.errors import TypedModelError
+
+if TYPE_CHECKING:
+    # What django-stubs says that `gettext_lazy` returns
+    from django.utils.functional import _StrPromise
+else:
+    from django.utils.functional import Promise as _StrPromise
+
+# Text that can be translated
+_Text: TypeAlias = str | _StrPromise
 
 _T = TypeVar("_T")
 _M = TypeVar("_M", bound=models.Model)
@@ -76,9 +85,9 @@ def Char(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> str:
     """CharField — short strings, max_length=255 by default."""
@@ -112,9 +121,9 @@ def Text(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> str:
     """TextField — large text."""
@@ -147,9 +156,9 @@ def Integer(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> int:
     """IntegerField."""
@@ -182,9 +191,9 @@ def BigInteger(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> int:
     """BigIntegerField."""
@@ -217,9 +226,9 @@ def SmallInteger(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> int:
     """SmallIntegerField."""
@@ -252,9 +261,9 @@ def PositiveInteger(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> int:
     """PositiveIntegerField."""
@@ -287,9 +296,9 @@ def PositiveSmallInteger(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> int:
     """PositiveSmallIntegerField."""
@@ -322,9 +331,9 @@ def PositiveBigInteger(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> int:
     """PositiveBigIntegerField."""
@@ -357,9 +366,9 @@ def Float(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> float:
     """FloatField."""
@@ -394,9 +403,9 @@ def Decimal(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> decimal.Decimal:
     """DecimalField, max_digits=10 and decimal_places=2 by default."""
@@ -431,9 +440,9 @@ def Boolean(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> bool:
     """BooleanField."""
@@ -467,9 +476,9 @@ def Email(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> str:
     """EmailField."""
@@ -504,9 +513,9 @@ def URL(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> str:
     """URLField."""
@@ -541,9 +550,9 @@ def Slug(
     db_index: bool = True,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> str:
     """SlugField, with an index by default."""
@@ -579,9 +588,9 @@ def IPAddress(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> str:
     """GenericIPAddressField."""
@@ -618,9 +627,9 @@ def DateTime(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> datetime.datetime:
     """DateTimeField."""
@@ -657,9 +666,9 @@ def Date(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> datetime.date:
     """DateField."""
@@ -696,9 +705,9 @@ def Time(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> datetime.time:
     """TimeField."""
@@ -733,9 +742,9 @@ def Duration(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> datetime.timedelta:
     """DurationField."""
@@ -768,9 +777,9 @@ def UUID(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> uuid.UUID:
     """UUIDField."""
@@ -803,11 +812,11 @@ def JSON(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     encoder: Any = None,
     decoder: Any = None,
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> Any:
     """JSONField. The type isn't checked, because it can be a dict or a list."""
@@ -839,9 +848,9 @@ def Binary(
     db_index: bool = False,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
-    help_text: str = "",
+    help_text: _Text = "",
     validators: list[Any] | None = None,
-    error_messages: dict[str, str] | None = None,
+    error_messages: Mapping[str, _Text] | None = None,
     **kwargs: Any,
 ) -> bytes:
     """BinaryField."""
