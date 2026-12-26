@@ -1,5 +1,7 @@
 # dj-typed-models
 
+[![PyPI](https://img.shields.io/pypi/v/dj-typed-models)](https://pypi.org/project/dj-typed-models/)
+
 Define Django models with Python type annotations.
 
 > **Experimental:** this changes how Django models are normally written. The API may change before 1.0, and there are [known limitations](#known-limitations).
@@ -27,6 +29,12 @@ One rule: **the annotation is the Python type, and the value is configuration.**
 
 ```bash
 uv add dj-typed-models
+```
+
+OR
+
+```bash
+pip install dj-typed-models
 ```
 
 Python 3.11+ and Django 5.2+ are supported. There is nothing to add to `INSTALLED_APPS`.
@@ -425,4 +433,4 @@ just check  # Lint, type-check and test
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/adamghill/dj-typed-models/blob/main/LICENSE)

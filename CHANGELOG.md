@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-The first release.
+The first release. It supports Python 3.11+ and Django 5.2+, and it's experimental: the API may change before 1.0.
 
 - Add `TypedModel`, which creates Django fields from type annotations.
+- Add support for ty, pyright and mypy without a plugin: they know the type of each field and check constructor
+  arguments.
 - Add helpers, such as `Char` and `ForeignKey`, to configure fields.
 - Add `Many`, the type of a many-to-many relationship.
 - Add `GenericForeignKey`, annotated with the models that it can point to.
