@@ -23,15 +23,22 @@ from django.db.models.fields.files import FieldFile, ImageFieldFile
 
 from dj_typed_models import (
     JSON,
+    URL,
     UUID,
     BigAuto,
+    BigInteger,
+    Binary,
     Boolean,
     Char,
     Choices,
     CompositePrimaryKey,
+    Date,
     DateTime,
     Decimal,
+    Duration,
+    Email,
     File,
+    FilePath,
     Float,
     ForeignKey,
     Generated,
@@ -41,7 +48,13 @@ from dj_typed_models import (
     IPAddress,
     Many,
     ManyToMany,
+    PositiveBigInteger,
+    PositiveInteger,
     PositiveSmallInteger,
+    Slug,
+    SmallInteger,
+    Text,
+    Time,
     TypedModel,
 )
 
@@ -244,3 +257,70 @@ class Shelf(TypedModel):
 
 admin.site.register((Author, Post))
 admin.site.register([Author, Post])  # error: mypy
+
+
+# A default can be a function
+def get_text() -> str:
+    return "text"
+
+
+def get_status() -> Status:
+    return Status.LIVE
+
+
+class CallableDefaults(TypedModel):
+    char: str = Char(default=get_text)
+    text: str = Text(default=get_text)
+    email: str = Email(default=get_text)
+    url: str = URL(default=get_text)
+    slug: str = Slug(default=get_text)
+    ip: str = IPAddress(default=get_text)
+    path: str = FilePath(default=get_text)
+    integer: int = Integer(default=lambda: 1)
+    big: int = BigInteger(default=lambda: 1)
+    small: int = SmallInteger(default=lambda: 1)
+    positive: int = PositiveInteger(default=lambda: 1)
+    positive_big: int = PositiveBigInteger(default=lambda: 1)
+    positive_small: int = PositiveSmallInteger(default=lambda: 1)
+    number: float = Float(default=lambda: 1.5)
+    price: decimal.Decimal = Decimal(default=lambda: decimal.Decimal(1))
+    boolean: bool = Boolean(default=lambda: True)
+    created: datetime.datetime = DateTime(default=datetime.datetime.now)
+    day: datetime.date = Date(default=datetime.date.today)
+    time: datetime.time = Time(default=lambda: datetime.time(12))
+    duration: datetime.timedelta = Duration(default=datetime.timedelta)
+    uid: uuid.UUID = UUID(default=uuid.uuid4)
+    data: bytes = Binary(default=lambda: b"data")
+    options: dict = JSON(default=dict)
+    status: Status = Choices(Status, default=get_status)
+    author: Author = ForeignKey(default=lambda: 1)
+    file: FieldFile = File(default=get_text)
+
+
+CallableDefaults()
+
+
+class BadCallableDefaults(TypedModel):
+    char: str = Char(default=lambda: 1)  # error
+    text: str = Text(default=lambda: 1)  # error
+    email: str = Email(default=lambda: 1)  # error
+    url: str = URL(default=lambda: 1)  # error
+    slug: str = Slug(default=lambda: 1)  # error
+    ip: str = IPAddress(default=lambda: 1)  # error
+    path: str = FilePath(default=lambda: 1)  # error
+    integer: int = Integer(default=get_text)  # error
+    big: int = BigInteger(default=get_text)  # error
+    small: int = SmallInteger(default=get_text)  # error
+    positive: int = PositiveInteger(default=get_text)  # error
+    positive_big: int = PositiveBigInteger(default=get_text)  # error
+    positive_small: int = PositiveSmallInteger(default=get_text)  # error
+    number: float = Float(default=get_text)  # error
+    price: decimal.Decimal = Decimal(default=get_text)  # error
+    boolean: bool = Boolean(default=get_text)  # error
+    created: datetime.datetime = DateTime(default=get_text)  # error
+    day: datetime.date = Date(default=get_text)  # error
+    time: datetime.time = Time(default=get_text)  # error
+    duration: datetime.timedelta = Duration(default=get_text)  # error
+    uid: uuid.UUID = UUID(default=get_text)  # error
+    data: bytes = Binary(default=get_text)  # error
+    options: dict = JSON(default=get_text)  # error
