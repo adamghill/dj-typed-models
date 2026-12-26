@@ -5,7 +5,7 @@ import decimal
 import uuid
 from collections.abc import Callable
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, cast, overload
 
 from django.db import models
 from django.db.models.fields.files import FieldFile, ImageFieldFile
@@ -32,6 +32,9 @@ class NotProvided:
 
 
 _NOT_PROVIDED = NotProvided()
+
+# A default is a value, or a callable that returns one for each instance
+_Default: TypeAlias = _T | Callable[[], _T] | NotProvided
 
 
 def _field(
@@ -66,7 +69,7 @@ def _field(
 def Char(
     *,
     max_length: int = 255,
-    default: str | NotProvided = _NOT_PROVIDED,
+    default: _Default[str] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -102,7 +105,7 @@ def Char(
 
 def Text(
     *,
-    default: str | NotProvided = _NOT_PROVIDED,
+    default: _Default[str] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -137,7 +140,7 @@ def Text(
 
 def Integer(
     *,
-    default: int | NotProvided = _NOT_PROVIDED,
+    default: _Default[int] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -172,7 +175,7 @@ def Integer(
 
 def BigInteger(
     *,
-    default: int | NotProvided = _NOT_PROVIDED,
+    default: _Default[int] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -207,7 +210,7 @@ def BigInteger(
 
 def SmallInteger(
     *,
-    default: int | NotProvided = _NOT_PROVIDED,
+    default: _Default[int] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -242,7 +245,7 @@ def SmallInteger(
 
 def PositiveInteger(
     *,
-    default: int | NotProvided = _NOT_PROVIDED,
+    default: _Default[int] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -277,7 +280,7 @@ def PositiveInteger(
 
 def PositiveSmallInteger(
     *,
-    default: int | NotProvided = _NOT_PROVIDED,
+    default: _Default[int] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -312,7 +315,7 @@ def PositiveSmallInteger(
 
 def PositiveBigInteger(
     *,
-    default: int | NotProvided = _NOT_PROVIDED,
+    default: _Default[int] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -347,7 +350,7 @@ def PositiveBigInteger(
 
 def Float(
     *,
-    default: float | NotProvided = _NOT_PROVIDED,
+    default: _Default[float] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -384,7 +387,7 @@ def Decimal(
     *,
     max_digits: int = 10,
     decimal_places: int = 2,
-    default: decimal.Decimal | int | float | NotProvided = _NOT_PROVIDED,
+    default: _Default[decimal.Decimal | int | float] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -421,7 +424,7 @@ def Decimal(
 
 def Boolean(
     *,
-    default: bool | NotProvided = _NOT_PROVIDED,
+    default: _Default[bool] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -457,7 +460,7 @@ def Boolean(
 def Email(
     *,
     max_length: int = 254,
-    default: str | NotProvided = _NOT_PROVIDED,
+    default: _Default[str] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -494,7 +497,7 @@ def Email(
 def URL(
     *,
     max_length: int = 200,
-    default: str | NotProvided = _NOT_PROVIDED,
+    default: _Default[str] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -531,7 +534,7 @@ def URL(
 def Slug(
     *,
     max_length: int = 50,
-    default: str | NotProvided = _NOT_PROVIDED,
+    default: _Default[str] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -569,7 +572,7 @@ def IPAddress(
     *,
     protocol: Literal["both", "IPv4", "IPv6"] = "both",
     unpack_ipv4: bool = False,
-    default: str | NotProvided = _NOT_PROVIDED,
+    default: _Default[str] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -608,7 +611,7 @@ def DateTime(
     *,
     auto_now: bool = False,
     auto_now_add: bool = False,
-    default: datetime.datetime | Callable[[], datetime.datetime] | NotProvided = _NOT_PROVIDED,
+    default: _Default[datetime.datetime] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -647,7 +650,7 @@ def Date(
     *,
     auto_now: bool = False,
     auto_now_add: bool = False,
-    default: datetime.date | Callable[[], datetime.date] | NotProvided = _NOT_PROVIDED,
+    default: _Default[datetime.date] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -686,7 +689,7 @@ def Time(
     *,
     auto_now: bool = False,
     auto_now_add: bool = False,
-    default: datetime.time | Callable[[], datetime.time] | NotProvided = _NOT_PROVIDED,
+    default: _Default[datetime.time] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -723,7 +726,7 @@ def Time(
 
 def Duration(
     *,
-    default: datetime.timedelta | Callable[[], datetime.timedelta] | NotProvided = _NOT_PROVIDED,
+    default: _Default[datetime.timedelta] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -758,7 +761,7 @@ def Duration(
 
 def UUID(
     *,
-    default: uuid.UUID | Callable[[], uuid.UUID] | NotProvided = _NOT_PROVIDED,
+    default: _Default[uuid.UUID] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -793,7 +796,7 @@ def UUID(
 
 def JSON(
     *,
-    default: dict | list | Callable[[], dict | list] | NotProvided = _NOT_PROVIDED,
+    default: _Default[dict | list] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -829,7 +832,7 @@ def JSON(
 
 def Binary(
     *,
-    default: bytes | Callable[[], bytes] | NotProvided = _NOT_PROVIDED,
+    default: _Default[bytes] = _NOT_PROVIDED,
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
@@ -920,7 +923,7 @@ def FilePath(
     allow_files: bool = True,
     allow_folders: bool = False,
     max_length: int = 100,
-    default: str | NotProvided = _NOT_PROVIDED,
+    default: _Default[str] = _NOT_PROVIDED,
     **kwargs: Any,
 ) -> str:
     """FilePathField."""
