@@ -232,6 +232,16 @@ class Draft(TypedModel):
 
 A many-to-many attribute is a Django manager, with methods such as `post.tags.add()` and `post.tags.all()`, so it has its own type: `Many`. Assign `ManyToMany()` even without options, or type checkers expect `tags` as a constructor argument.
 
+A many-to-many relationship from a model to itself is symmetrical, like Django's `ManyToManyField("self")`: if Ada is a friend of Grace, Grace is also a friend of Ada, and there is no reverse accessor. Pass `symmetrical=False` for a relationship in one direction:
+
+```python
+class Member(TypedModel):
+    friends: "Many[Member]" = ManyToMany()
+    following: "Many[Member]" = ManyToMany(symmetrical=False, related_name="followers")
+```
+
+Also pass it when you convert a field that used the model's name, such as `ManyToManyField("Member")`, because Django only makes `"self"` symmetrical. `makemigrations` doesn't notice the difference.
+
 ### Reverse relationships
 
 Django adds these to the related model, so they aren't fields. To make type checkers aware of one, annotate it as a `ClassVar`, which doesn't create a field:
