@@ -16,7 +16,6 @@ What's different here:
 - pyright and mypy are development dependencies, because `tests/integration` runs them on example
   models. `just type` still checks `src` with ty only.
 - Tests are grouped by topic in `tests/<topic>/` instead of `tests/unit/`.
-- CI runs only when started by hand until the repo is public.
 
 ```bash
 just sync    # .venv and the git hooks
