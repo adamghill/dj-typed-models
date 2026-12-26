@@ -535,7 +535,7 @@ def Slug(
     primary_key: bool = False,
     null: bool | NotProvided = _NOT_PROVIDED,
     blank: bool | NotProvided = _NOT_PROVIDED,
-    db_index: bool = False,
+    db_index: bool = True,
     unique: bool = False,
     verbose_name: Any = _NOTSET,
     help_text: str = "",
@@ -543,7 +543,7 @@ def Slug(
     error_messages: dict[str, str] | None = None,
     **kwargs: Any,
 ) -> str:
-    """SlugField."""
+    """SlugField, with an index by default."""
 
     return cast(
         str,
