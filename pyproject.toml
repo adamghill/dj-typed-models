@@ -42,6 +42,7 @@ dev = [
     "ruff",
     "ty",
     "pytest",
+    "pytest-cov",
     "pytest-django>=4.9",
     "nox",
     "tzdata",
@@ -56,6 +57,16 @@ packages = ["src/dj_typed_models"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+# No fail_under: coverage finds untested code, it isn't a target.
+show_missing = true
+skip_covered = true
+skip_empty = true
+sort = "cover"
 
 [tool.ruff]
 src = ["src", "tests"]

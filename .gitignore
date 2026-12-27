@@ -22,6 +22,7 @@ bench*.json
 .env
 .DS_Store
 .coverage
+.coverage.*
 htmlcov/
 .mypy_cache/
 adamghill.justfile
