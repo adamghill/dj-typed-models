@@ -41,7 +41,8 @@ Changelog = "https://github.com/adamghill/dj-typed-models/blob/main/CHANGELOG.md
 dev = [
     "ruff",
     "ty",
-    "pytest",
+    "pytest>=9",
+    "typeguard>=4.8",
     "pytest-cov",
     "pytest-django>=4.9",
     "nox",
@@ -55,7 +56,12 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/dj_typed_models"]
 
-[tool.pytest.ini_options]
+[tool.pytest]
+addopts = [
+    "--typeguard-packages=dj_typed_models",
+    # Its functions return a Django field, but say that they return the type of the value
+    "--typeguard-packages-ignore=dj_typed_models.fields",
+]
 testpaths = ["tests"]
 
 [tool.coverage.run]
